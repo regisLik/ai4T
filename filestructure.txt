@@ -1,6 +1,7 @@
 |-- .gitignore
-|-- ai4-iot-1 (1).ipynb
-|-- ai4-iot-exp.ipynb
+|-- ai4-iot-1.ipynb
+|-- ai4-iot-exp_v1.ipynb
+|-- ai4-iot-exp_v2.ipynb
 |-- consigne_FinalProject_aivancity_PGE5_25-26.PrAbdelhamid MELLOUK (2).pdf
 |-- figures
     |-- fig1_degradation_vs_prb.pdf
