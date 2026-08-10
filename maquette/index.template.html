@@ -111,7 +111,8 @@
     <div id="canvasWrap">
       <canvas id="cv"></canvas>
       <div id="placing">Cliquez sur la carte pour poser l'antenne — Échap pour annuler</div>
-      <div id="hint">Cliquez un <b>taxi</b> ou une <b>antenne</b> pour l'inspecter · glissez un taxi pour le déplacer ·
+      <div id="hint">Cliquez un <b>taxi</b> ou une <b>antenne</b> pour l'inspecter · glissez un taxi, ou
+        <b>pilotez le taxi sélectionné aux flèches / ZQSD</b> ·
         1 pas de simulation ≈ 7 s réseau · halo rouge = alarme (p<sub>iso</sub> ≥ 0,5)</div>
     </div>
   </div>
@@ -233,7 +234,7 @@ function addAntenna(x,y,prb){ antennas.push({id:++antSeq,name:'BS'+antSeq,x,y,pr
 function addTaxi(x,y){
   const gx=x??(BLOCK*(1+Math.floor(Math.random()*(W/BLOCK-1)))), gy=y??(BLOCK*(1+Math.floor(Math.random()*(Hgt/BLOCK-1))));
   taxis.push({id:++taxiSeq, x:gx, y:gy, tx:gx, ty:gy, speed:9+Math.random()*5, phase:Math.random()*6.28,
-              win:[], p_raw:null, p_iso:null, hist:[], mosHist:[], cur:null, drag:false});
+              win:[], p_raw:null, p_iso:null, hist:[], mosHist:[], cur:null, drag:false, manual:false});
 }
 const nearestAnt = t => antennas.reduce((b,a)=>{ const d=Math.hypot(a.x-t.x,a.y-t.y); return d<b.d?{a,d}:b; },{a:null,d:1e9});
 
@@ -263,10 +264,25 @@ async function networkTick(tick){
   for(const t of taxis){ if(!t.serv) continue; t.hist.push(t.p_iso); if(t.hist.length>60) t.hist.shift(); }
 }
 
-/* wander: pick next intersection */
+/* wander: pick next intersection — or manual driving for the controlled taxi */
+const keys=new Set();
+const DRIVE=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD'];
 function moveTaxis(dtReal){
+  const ctl=(sel&&sel.type==='taxi'&&sel.obj.manual)?sel.obj:null;
   for(const t of taxis){
     if(t.drag) continue;
+    if(t===ctl){
+      const dx=(keys.has('ArrowRight')||keys.has('KeyD')?1:0)-(keys.has('ArrowLeft')||keys.has('KeyA')?1:0);
+      const dy=(keys.has('ArrowDown')||keys.has('KeyS')?1:0)-(keys.has('ArrowUp')||keys.has('KeyW')?1:0);
+      if(dx||dy){
+        const n=Math.hypot(dx,dy), v=48*speed*dtReal;
+        t.x=Math.min(W-10,Math.max(10,t.x+dx/n*v));
+        t.y=Math.min(Hgt-10,Math.max(10,t.y+dy/n*v));
+      }
+      t.tx=t.x; t.ty=t.y;
+      continue;
+    }
+    if(t.manual){ t.tx=t.x; t.ty=t.y; continue; }   // manuel mais non sélectionné : à l'arrêt
     const d=Math.hypot(t.tx-t.x,t.ty-t.y);
     if(d<3){
       const gx=Math.round(t.x/BLOCK)*BLOCK, gy=Math.round(t.y/BLOCK)*BLOCK;
@@ -318,7 +334,15 @@ cv.addEventListener('pointerup',()=>{ taxis.forEach(t=>t.drag=false); });
 window.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&placing){ placing=false; $('placing').style.display='none'; $('btnAddAnt').classList.remove('on'); }
   if(e.key===' '&&e.target===document.body){ e.preventDefault(); togglePause(); }
+  if(DRIVE.indexOf(e.code)>=0 && sel && sel.type==='taxi'
+     && document.activeElement.tagName!=='INPUT'){
+    e.preventDefault();
+    if(!sel.obj.manual){ sel.obj.manual=true; renderSel(true); }
+    keys.add(e.code);
+  }
 });
+window.addEventListener('keyup',e=>keys.delete(e.code));
+window.addEventListener('blur',()=>keys.clear());
 
 $('btnAddTaxi').onclick=()=>addTaxi();
 $('btnAdd3').onclick=()=>{addTaxi();addTaxi();addTaxi();};
@@ -368,6 +392,8 @@ function draw(){
       ctx.strokeStyle='rgba(224,71,90,.85)'; ctx.lineWidth=2.5; ctx.stroke();
     }
     if(selT){ ctx.beginPath(); ctx.arc(t.x,t.y,10,0,6.29); ctx.strokeStyle='#2E9CCB'; ctx.lineWidth=2; ctx.stroke(); }
+    if(t.manual){ ctx.setLineDash([4,3]); ctx.beginPath(); ctx.arc(t.x,t.y,13,0,6.29);
+      ctx.strokeStyle='rgba(46,156,203,.8)'; ctx.lineWidth=1.5; ctx.stroke(); ctx.setLineDash([]); }
     ctx.beginPath(); ctx.arc(t.x,t.y,6.5,0,6.29); ctx.fillStyle=COL[st]; ctx.fill();
     ctx.strokeStyle='#0E141B'; ctx.lineWidth=1.5; ctx.stroke();
     ctx.fillStyle='#93A4B4'; ctx.font='10px Consolas,monospace';
@@ -459,6 +485,8 @@ function renderSel(force){
   const pcol=t.p_iso===null?COL.muted:t.p_iso>=0.5?COL.crit:t.p_iso>=0.25?COL.warn:COL.good;
   const html=`<h2>Taxi T${t.id}
       <span class="pill"><span class="dot" style="background:${COL[st]}"></span>${stLabel}</span></h2>
+    <button id="btnCtl" style="width:100%;justify-content:center;margin-bottom:10px${t.manual?';border-color:var(--accent);background:var(--accent-soft)':''}">
+      ${t.manual?'🎮 Contrôle manuel actif — flèches / ZQSD · cliquer pour rendre au pilote auto':'🎮 Prendre le contrôle (flèches / ZQSD)'}</button>
     <div class="rows">
       <div class="row"><span class="k">Antenne servante</span><span class="v">${t.serv?t.serv.name:'–'} · ${t.serv?t.serv.prb:'–'} PRB</span></div>
       <div class="row"><span class="k">Débit (Tput)</span><span class="v">${c?fmt(c.tput,2):'–'} Mbps</span></div>
@@ -478,6 +506,7 @@ function renderSel(force){
     <p class="explain">${explanation(t)}</p>`;
   if(html!==lastSelHTML){
     card.innerHTML=html; lastSelHTML=html;
+    $('btnCtl').onclick=()=>{ t.manual=!t.manual; if(!t.manual){ t.tx=t.x; t.ty=t.y; } keys.clear(); renderSel(true); };
     bindSpark($('spP'),t.hist,v=>(v*100).toFixed(1),' %');
     bindSpark($('spM'),t.mosHist,v=>v.toFixed(2),'');
   }
