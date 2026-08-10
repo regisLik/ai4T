@@ -1,0 +1,1100 @@
+%==============================================================================
+%  Auditing Calibration in a 5G QoE Forecasting Twin
+%  AI for IoT mini-project, aivancity PGE5
+%
+%  TO ADD THE SIXTH AUTHOR: see the \author block below, line marked SIXTH.
+%==============================================================================
+
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{url}
+
+\begin{document}
+
+\title{Auditing Calibration in a 5G QoE Forecasting Twin:\\
+Reliability, Lead Time and Grounded Explanation\\
+under Distribution Shift}
+
+\author{
+\IEEEauthorblockN{%
+Regis Likassi, \; Gil-Allen Michey Mounzeo, \; Divine Johyce Bagnenda Moukagny, \\[2pt]
+Ibrahima Thioye, \; Samir Adam Mahamat Saleh, \; Nathan Makila% SIXTH: append ", \; Firstname Lastname" here
+}
+\IEEEauthorblockA{\textit{aivancity school of AI \& Data for Business \& Society}\\
+Villejuif, France}
+}
+
+\maketitle
+
+%------------------------------------------------------------------------------
+\begin{abstract}
+A network digital twin is expected to warn an operator before a service
+degrades and to attach a confidence value to that warning. The confidence
+value is only useful if it is calibrated, that is, if events announced at 0.8
+occur about eighty percent of the time. We audit this property on a
+forecasting twin built from the 5G-QoERA dataset, which replays user
+mobility, radio conditions and scheduling decisions across four base
+stations. The twin forecasts whether the Mean Opinion Score of a 1080p video
+session will fall below three, and we report accuracy, calibration, lead
+time, interval coverage and behaviour under both geographic and temporal
+shift. Four findings are worth stating. Sequence models are more accurate and
+better calibrated before any post-processing than a cross-layer gradient
+boosting baseline, which runs against the expectation that larger models are
+more overconfident. Calibration degrades faster than accuracy when the
+forecast horizon grows, and by an order of magnitude against a seventeen
+percent accuracy loss when the model is moved to an unseen site, while
+it does not degrade over the ten days we could test on a known site, which is
+a reason to prioritise recalibration per deployment site over recalibration on
+a schedule. Isotonic recalibration removes the reliability component of the
+Brier score without touching resolution, but at a fixed decision threshold it
+halves anticipation while also cutting the false alarm rate by half to two
+thirds, a trade-off we report from both sides. Finally, for the
+explanation layer, prompt revision and model substitution fixed different
+failures, the one that resisted three prompt revisions was resolved by a
+single model change, and moving all computation into deterministic tools
+removed the remaining failure modes by construction.
+\end{abstract}
+
+\begin{IEEEkeywords}
+quality of experience, 5G New Radio, calibration, expected calibration error,
+conformal prediction, digital twin, large language models
+\end{IEEEkeywords}
+
+%------------------------------------------------------------------------------
+\section{Introduction}
+
+A twin that forecasts service quality is actionable only if the operator can
+decide when to trust it, and that decision rests on a probability produced by
+a model. The literature on Quality of Experience prediction reports accuracy,
+F1 or area under the precision-recall curve, and much less often reports
+whether the probabilities themselves mean anything. A model reaching an F1 of
+0.96 while claiming 0.9 on events that occur half the time is not a usable
+decision aid, and the usual metrics will not reveal the problem.
+
+This work takes calibration as the primary object of study rather than as an
+afterthought. We build a chronological replay twin on the 5G-QoERA
+dataset~\cite{boffetti2025}, forecast a binary degradation event, and audit
+the probabilities the twin produces. The question throughout is not only
+whether the twin is accurate, but whether its stated confidence survives a
+change of conditions.
+
+The scope should be stated at the outset. The Mean Opinion Score in 5G-QoERA
+is computed from network conditions rather than collected from viewers, so
+what we forecast is a modelled quality indicator and not a measured
+subjective rating. Single-site experiments use one base station and
+multi-site experiments use four, which is a small basis for any claim about
+geographic generalisation. The temporal study covers ten days. The
+explanation layer is evaluated on twenty stratified cases judged manually,
+which is enough to expose failure modes but not to establish rates with
+confidence intervals. Section~\ref{sec:limitations} returns to these limits,
+and we have tried not to phrase any conclusion more strongly than they allow.
+
+Our contributions are the following.
+
+\begin{itemize}
+\item A calibration audit spanning a persistence baseline, a network-only
+logistic regression, two cross-layer tree models, three recurrent
+architectures and a Transformer, all under an identical three-way temporal
+split, so that recalibration is never fitted on training or test data. Raw
+calibration error falls monotonically across this progression, by more than an
+order of magnitude from end to end.
+\item A joint measurement of accuracy, calibration and lead time across a
+window and horizon sweep, showing that the horizon maximising lead time is
+not the one maximising accuracy.
+\item Two distribution shift studies, geographic and temporal, whose results
+point in opposite directions and together locate where recalibration effort
+belongs.
+\item Conditional interval estimation by Mondrian conformalised quantile
+regression, reaching a nominal coverage that plain quantile regression
+overshoots, at a substantially narrower interval.
+\item A documented failure analysis of an LLM explanation layer and a
+tool-augmented design that removes the observed failure modes.
+\end{itemize}
+
+%------------------------------------------------------------------------------
+\section{Related Work}
+
+\textbf{QoE prediction over 5G.} Recent work benchmarks video Quality of
+Experience over commercial 5G deployments and predicts stalling events from
+network-level features~\cite{mustafa2024}. The 5G-QoERA
+dataset~\cite{boffetti2025} takes a complementary route, combining real
+mobility traces, real base station deployments with their radio maps,
+variable scheduling decisions and application-level detail into one
+integrated resource. Its authors explicitly propose its use with digital twin
+methods for resource provisioning, which is the direction we follow.
+
+\textbf{Calibration.} Platt scaling~\cite{platt1999} and isotonic
+regression~\cite{zadrozny2002} are the two standard post-hoc recalibration
+methods, and their comparative behaviour across model families was studied
+early~\cite{niculescu2005}. Expected Calibration Error in the binned form we
+use is due to Naeini et al.~\cite{naeini2015}. Guo et al.~\cite{guo2017}
+reported that modern deep networks are markedly more overconfident than their
+shallower predecessors. Our results do not reproduce that pattern on this
+task, and Section~\ref{sec:discussion} offers a reading rather than a claim
+of contradiction.
+
+\textbf{Uncertainty quantification.} Monte Carlo dropout approximates
+Bayesian model uncertainty at low cost~\cite{gal2016}. Conformalised quantile
+regression~\cite{romano2019} gives finite-sample marginal coverage without
+distributional assumptions, and Mondrian conformal
+prediction~\cite{vovk2005} extends the guarantee to predefined groups, which
+is what a task with two differently behaved regimes requires.
+
+\textbf{Grounded explanation.} The requirement that an explanation be
+verifiable by the operator who acts on it is central to this setting. Our
+explanation layer uses open instruction-tuned models,
+Mistral-7B~\cite{jiang2023} and Qwen2.5-7B~\cite{qwen2024}, and the
+substitution between them turned out to matter more than we expected.
+
+%------------------------------------------------------------------------------
+\section{Dataset and Problem Formulation}
+
+\subsection{Data}
+
+5G-QoERA ships as thirty-two tab-separated files, eight per base station for
+four base stations, each file corresponding to one fixed allocation of
+Physical Resource Blocks (PRB) between five and forty. The serving base
+station and the PRB allocation are encoded in the file name rather than in a
+column, so both are recovered at load time and attached as features. Each
+record carries a timestamp, a user identifier, GPS coordinates, throughput,
+packet loss rate and a Mean Opinion Score for several target bitrates.
+
+Distance to the serving base station is computed by the haversine formula
+from the published station coordinates. Records are grouped into sessions per
+(base station, PRB, user), a new session starting whenever the gap between
+consecutive records exceeds sixty seconds, and sessions shorter than five
+records are discarded. After preprocessing, the first base station
+contributes 615{,}264 records at a degradation rate of 0.266.
+
+\subsection{Task}
+
+We take the 1080p, 4000~kbps Mean Opinion Score as the target and define
+degradation as a value below three, the conventional acceptability boundary
+on the five-point scale. The forecasting task is
+
+\begin{equation}
+\hat{p}_t = P\bigl(\mathrm{MOS}_{t+H} < 3 \mid x_{t-W+1}, \ldots, x_t\bigr),
+\end{equation}
+
+where $W$ is the observation window and $H$ the forecast horizon. The state
+vector $x_t$ holds five cross-layer variables: throughput, distance to the
+serving base station, allocated PRB, current packet loss rate and current
+Mean Opinion Score.
+
+Resolution and target bitrate are held fixed at 1080p and 4000~kbps rather
+than carried in the state, and the reason is worth giving. The dataset
+provides a Mean Opinion Score for each candidate bitrate, all computed from
+the same underlying radio and traffic conditions, so they are close to
+deterministic transforms of one another. Feeding several of them into the
+state would inflate apparent performance without adding information about the
+network, and it would confound degradation caused by the channel with
+degradation caused by encoder adaptation. Fixing the operating point isolates
+the first, which is what a resource-provisioning twin needs to forecast. The
+cost is that our results say nothing about a player that adapts its bitrate
+during a session, and we note this again in
+Section~\ref{sec:limitations}.
+
+Fig.~\ref{fig:prb} motivates including scheduling information in the state.
+The degradation rate falls from 0.62 at five allocated PRB to roughly 0.12
+above thirty, and the curve then flattens rather than continuing to fall,
+which suggests that beyond a point the limiting factor is no longer radio
+resource but propagation.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\columnwidth]{figures/fig1_degradation_vs_prb.pdf}
+\caption{Degradation rate against allocated PRB on the first base station.
+The relationship is strong but saturating, which supports cross-layer rather
+than purely radio features.}
+\label{fig:prb}
+\end{figure}
+
+%------------------------------------------------------------------------------
+\section{Method}
+
+\subsection{Replay and evaluation protocol}
+
+The twin replays records in timestamp order and maintains a per-session
+sliding window as its state. Every experiment uses the same three-way
+chronological split: the earliest seventy percent for training, the next
+fifteen percent for calibration, and the latest fifteen percent for test. The
+calibration slice exists so that recalibration is never fitted on data used
+for training or for reporting. Standardisation statistics are estimated on
+the training slice only.
+
+Two experimental campaigns are reported. The consolidated pipeline produced
+Tables~\ref{tab:tabular},~\ref{tab:arch},~\ref{tab:sweep},~\ref{tab:alarm}
+and~\ref{tab:loco}, together with every figure. An earlier exploratory campaign, on the
+same base station, the same target and the same split protocol, produced what
+the consolidated pipeline does not repeat: Table~\ref{tab:decomp}, the
+significance testing of Section~\ref{sec:signif}, the stratified and
+selective-prediction results of Section~\ref{sec:where}, the per-PRB
+epistemic figures of Section~\ref{sec:intervals}, the temporal shift study of
+Section~\ref{sec:temporal} and the explanation-layer evaluation of
+Section~\ref{sec:llm}.
+The two agree where they overlap: the raw tabular ECE was 0.0575 in the
+exploratory campaign against 0.0588 in the consolidated one, which is the
+scale of the run-to-run variation we observed throughout.
+
+\subsection{Models}
+
+Three reference models frame the study. The persistence baseline predicts that
+the next state equals the current one. A logistic regression is fitted on
+network-only features, namely throughput, distance to the serving base station
+and allocated PRB, each with one lag, which isolates what a purely radio-level
+view can achieve. A random forest and a gradient boosting
+classifier~\cite{ke2017} are then fitted on the cross-layer feature set, which
+adds packet loss and the current Mean Opinion Score with their lags. All three
+use balanced class weights. The sequence models share a common head and differ only in their
+encoder: a GRU, an LSTM and a bidirectional LSTM, each with sixty-four hidden
+units, and a two-layer Transformer encoder with four attention heads and
+sinusoidal positional encoding~\cite{vaswani2017}. All classifiers are
+trained with a positively weighted binary cross-entropy to compensate class
+imbalance.
+
+\subsection{Calibration metrics}
+
+We report Expected Calibration Error over ten equal-width confidence bins,
+
+\begin{equation}
+\mathrm{ECE} = \sum_{m=1}^{10} \frac{|B_m|}{n}
+\bigl| \mathrm{acc}(B_m) - \mathrm{conf}(B_m) \bigr|,
+\end{equation}
+
+together with the Brier score, which is a proper scoring rule and therefore
+cannot be improved by trading accuracy for calibration. Where the average
+hides the shape of the error we also report the maximum calibration error
+over bins, the decomposition of the Brier score into reliability, resolution
+and uncertainty, and the calibration slope and intercept. Raw probabilities
+are compared against Platt scaling and isotonic regression, both fitted on the
+calibration slice. Because a calibration metric says nothing about how often
+the twin cries wolf, we also report the false alarm rate, that is the fraction
+of non-degraded steps flagged as degraded, together with precision and recall
+at the operating threshold.
+
+\subsection{Lead time}
+
+A degradation episode is a maximal run of consecutive positive labels within
+a session. Lead time is the number of steps before the first positive label
+for which the model already predicted positive. An episode is anticipated
+if its lead time is at least one. A lead of zero means the episode was not
+anticipated, which covers both an episode flagged exactly at its onset and one
+never flagged at all, since the measure looks only at the steps preceding the
+onset. The definition is deliberately strict, crediting the model only for
+uninterrupted anticipation, and it does not yield a detection rate.
+
+\subsection{Uncertainty quantification}
+
+A GRU quantile regressor is trained with the pinball loss on the quantiles
+0.05, 0.5 and 0.95 of the future Mean Opinion Score. Because the two quality
+regimes behave differently, we apply Mondrian conformalised quantile
+regression, conditioning the conformity correction on the predicted regime
+rather than applying one global correction. Separately, Monte Carlo dropout
+with fifty stochastic forward passes estimates epistemic uncertainty.
+
+\subsection{Distribution shift}
+
+For geographic shift we pool the four base stations, subsampling the largest
+by whole sessions so that no site dominates, then train on three sites and
+test on the fourth. Calibration uses a fifteen percent random slice of the
+three training sites, so the recalibrated numbers answer the question an
+operator would actually ask: does a calibrator fitted on the sites I have
+transfer to a site I have not seen? For temporal shift we train on the first
+half of one site, calibrate on the following tenth, and evaluate on five
+successive slices of the remainder.
+
+\subsection{Attribution and grounded explanation}
+
+Temporal and feature attribution for the GRU uses gradient
+saliency~\cite{simonyan2014}, and for the Transformer we read the averaged
+first-layer self-attention weights. The explanation layer converts the
+prediction, the calibrated confidence and the attribution into an evidence
+object which a language model then verbalises. Section~\ref{sec:llm}
+describes the design and the failures that shaped it.
+
+%------------------------------------------------------------------------------
+\section{Results}
+
+\subsection{Reference models and the value of cross-layer features}
+\label{sec:baselines}
+
+Table~\ref{tab:tabular} reports the three reference models this task requires,
+together with the recalibrated variants of the strongest of them. Every row
+comes from the same three-way chronological split, so all of them are directly
+comparable.
+
+The network-only logistic regression is the weakest on every count, at an F1 of
+0.759 against 0.868 for the cross-layer random forest. Eleven points of F1
+therefore come from adding packet loss and the current quality score to a
+radio-level view, which is the quantitative counterpart of the saturation
+visible in Fig.~\ref{fig:prb}: beyond a certain allocation, radio variables
+stop explaining the degradation. The random forest and the gradient boosting
+model are indistinguishable, and we carried gradient boosting forward into the
+calibration study for no reason stronger than cost.
+
+Persistence is not far behind either cross-layer model on F1, and that is worth
+stating plainly rather than hiding. At $H=1$ the immediate state is a strong
+predictor of the next one, so the accuracy the learned models add is modest.
+What they add is a probability, which persistence does not produce at all, and
+whether that probability can be trusted is the subject of the rest of this
+section.
+
+Calibration separates these models much more sharply than accuracy does. The
+logistic regression carries an ECE of 0.1085, nearly twice that of either tree
+model, so the network-only view is not merely less accurate but also the most
+overconfident of the three. Read together with the sequence models, where the
+GRU reaches 0.0313 at $W=10$ in Table~\ref{tab:arch} and 0.0087 at $W=20$ in
+Section~\ref{sec:leadtime}, the raw calibration error falls monotonically as
+the model becomes better matched to the task, by more than an order of
+magnitude from end to end. That ordering runs against the trend reported by
+Guo et al.~\cite{guo2017}, and Section~\ref{sec:discussion} offers a reading of
+why.
+
+\begin{table}[t]
+\caption{Reference models and recalibration, first base station, $H=1$, all on
+one three-way chronological split. Recalibration is fitted on the calibration
+slice and never on training or test data. F1 is taken at the fixed 0.5
+threshold, and the isotonic value is derived from the confusion matrix of
+Table~\ref{tab:alarm}.}
+\label{tab:tabular}
+\centering
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{llcccc}
+\toprule
+Model & Features & F1 & PR-AUC & ECE & Brier \\
+\midrule
+Persistence           & --           & 0.833 & --    & --     & --     \\
+Logistic regression   & network-only & 0.759 & 0.894 & 0.1085 & 0.0903 \\
+Random forest         & cross-layer  & \textbf{0.868} & \textbf{0.952} & 0.0609 & 0.0484 \\
+Gradient boosting     & cross-layer  & 0.867 & --    & 0.0588 & 0.0489 \\
+\midrule
+\quad + Platt         & cross-layer  & --    & --    & 0.0050 & 0.0401 \\
+\quad + isotonic      & cross-layer  & \textbf{0.876} & --    & \textbf{0.0038} & \textbf{0.0400} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Recalibration}
+
+Both recalibration methods reduce the gradient boosting calibration error by
+more than an order of magnitude, isotonic regression slightly ahead of Platt
+scaling. Accuracy does not pay for it. Isotonic recalibration in fact raises F1
+slightly, from 0.867 to 0.876, because pulling the probabilities down gains
+more precision than it costs recall at the fixed threshold. This is the third
+face of a single mechanism, and Section~\ref{sec:leadtime} gives the other two
+with the alarm counts.
+
+The reliability diagrams in Fig.~\ref{fig:reliability} show the shape of the
+error, which the scalar does not. The raw curve lies below the diagonal across
+the whole confidence range, so the model is systematically overconfident in
+predicting degradation. This is the pattern that matters operationally: an
+alarm raised at 0.8 fires on events that occur roughly half of the time.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig2_reliability_tabular.pdf}
+\caption{Reliability diagrams for the gradient boosting baseline. The raw
+curve sits below the diagonal at every confidence level, which is
+overconfidence rather than noise. Both methods bring it back, isotonic
+regression more closely at the upper end.}
+\label{fig:reliability}
+\end{figure}
+
+\subsection{Is the recalibration gain real?}
+\label{sec:signif}
+
+A single ECE value on a single split is weak evidence, so we checked the gain
+three ways. A bootstrap over one thousand resamples puts the reduction from
+raw to isotonic probabilities at 0.0542 with a ninety-five percent interval
+of [0.0521, 0.0561]. A permutation test over one thousand permutations
+rejects equality for all three pairwise comparisons at a Bonferroni-corrected
+threshold of 0.0167. A five-fold cross-validation gives a reduction of
+$0.0484 \pm 0.0012$. The effect is large relative to its own variability and
+does not depend on the particular split.
+
+The more informative check is the decomposition of the Brier score, in
+Table~\ref{tab:decomp}. Recalibration reduces the reliability term by roughly
+two orders of magnitude and leaves resolution untouched at 0.1385 against
+0.1387. This is the property that matters: the correction removes the
+miscalibration without costing any of the model's ability to separate the two
+classes. The calibration intercept says the same from another angle, moving
+from $-1.158$ to $-0.034$, which confirms a systematic bias rather than
+dispersion.
+
+Two observations on the choice between the two methods. First, the maximum
+calibration error, which reports the worst bin rather than the weighted
+average, separates them far more sharply than ECE does: isotonic regression
+brings it to 0.0612 while Platt scaling leaves it at 0.2220, barely below the
+raw value. A model recalibrated by Platt scaling can still be badly wrong in
+one confidence region while looking well calibrated on average. Second,
+isotonic regression was the more stable of the two across our campaigns,
+giving 0.0028 and 0.0038 where Platt scaling gave 0.0210 and 0.0050.
+We would not generalise from two campaigns, but on this task isotonic
+regression was both better and more reproducible.
+
+\begin{table}[t]
+\caption{Calibration diagnostics for the tabular model. Resolution is
+unchanged by recalibration, which is the point.}
+\label{tab:decomp}
+\centering
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lccccc}
+\toprule
+Probabilities & Reliab. & Resol. & MCE & Slope & Intercept \\
+\midrule
+Raw      & 0.0088 & 0.1385 & 0.2475 & 1.070 & $-1.158$ \\
+Platt    & 0.0022 & 0.1381 & 0.2220 & 0.972 & $-0.029$ \\
+Isotonic & \textbf{0.0001} & 0.1387 & \textbf{0.0612} & 0.964 & $-0.034$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Where the miscalibration lives}
+\label{sec:where}
+
+Averaging ECE over the whole test set hides where the error sits. Stratifying
+by allocated PRB shows that the raw error is worst exactly where it matters
+most, at 0.089 for five allocated PRB and falling to 0.042 at forty. The
+resource-starved regime is both the one where degradation is most likely, as
+Fig.~\ref{fig:prb} showed, and the one where the uncalibrated model is most
+overconfident about it. After isotonic recalibration the error is essentially
+flat across strata, between 0.005 and 0.012, so the correction does not
+merely move the error from one regime to another.
+
+Selective prediction confirms that the recalibrated confidence carries usable
+information. Abstaining on the twenty percent least confident predictions
+raises F1 from 0.878 to 0.974. An operator willing to leave one case in five
+to manual inspection gets a substantially more reliable automatic decision on
+the rest, which is only possible because the confidence ordering is
+meaningful.
+
+\subsection{Sequence architectures}
+
+Table~\ref{tab:arch} compares the recurrent encoders at $W=10$, $H=1$. All
+three improve on the tabular baseline in F1, and all three have a raw ECE
+roughly half that of gradient boosting. This is the opposite of the trend
+reported by Guo et al.~\cite{guo2017}, where added capacity came with added
+overconfidence. We do not read it as a refutation of that work, and offer a
+reading in Section~\ref{sec:discussion}.
+
+The bidirectional LSTM is marginally best on all three metrics, but the
+margin over the GRU falls within the run-to-run variation we observed when
+retraining the same configuration, so we use the GRU as the reference model
+for the rest of the study on grounds of cost rather than of measured
+superiority.
+
+\begin{table}[t]
+\caption{Sequence architectures, $W=10$, $H=1$, first base station.}
+\label{tab:arch}
+\centering
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lccccc}
+\toprule
+Encoder & F1 & PR-AUC & ECE raw & ECE iso. & Brier \\
+\midrule
+GRU     & 0.898 & 0.971 & 0.0313 & 0.0044 & 0.0400 \\
+LSTM    & 0.897 & 0.971 & 0.0387 & 0.0050 & 0.0400 \\
+BiLSTM  & \textbf{0.903} & 0.971 & \textbf{0.0310} & \textbf{0.0029} & \textbf{0.0399} \\
+\midrule
+\textit{Gradient boosting} & \textit{0.867} & -- & \textit{0.0588} & \textit{0.0038} & \textit{0.0400} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Window, horizon and the three-way trade-off}
+
+Table~\ref{tab:sweep} sweeps the window and horizon for the GRU. Accuracy
+increases monotonically with the window, which is expected. The interesting
+structure lies along the horizon.
+
+At $W=20$, moving from $H=1$ to $H=3$ multiplies the mean lead time by more
+than four, from 2.4 to 10.2 steps, while the isotonic ECE does not degrade at
+all and F1 falls by four points. Moving further to $H=5$ buys no additional
+lead time, costs another three points of F1, and multiplies ECE by roughly
+five. There is therefore an operating point, and it is not at the shortest
+horizon. Fig.~\ref{fig:tradeoff} shows the shape.
+
+The statement that survives the whole sweep is that calibration is the more
+fragile quantity. Between $H=1$ and $H=5$ at $W=20$, F1 falls by about seven
+percent in relative terms while ECE rises by about two hundred and sixty
+percent. An operator monitoring accuracy alone would see a mild degradation
+and would not notice that the confidence values had become far less
+trustworthy.
+
+\begin{table}[t]
+\caption{Window and horizon sweep for the GRU, first base station. Lead is
+the mean lead time over anticipated episodes. The ECE column is computed on
+recalibrated probabilities and the two lead-time columns on raw ones, which is
+the source of the difference discussed in Section~\ref{sec:leadtime}.}
+\label{tab:sweep}
+\centering
+\begin{tabular}{ccccc}
+\toprule
+$W$ & $H$ & F1 & ECE iso. & Antic. (\%) / lead \\
+\midrule
+5  & 1 & 0.881 & 0.0029 & 12.7 / 1.7 \\
+5  & 3 & 0.759 & 0.0095 & 17.9 / 3.5 \\
+5  & 5 & 0.714 & 0.0113 & 21.8 / 4.2 \\
+10 & 1 & 0.901 & 0.0050 & 10.0 / 1.6 \\
+10 & 3 & 0.814 & 0.0097 & 11.4 / 2.7 \\
+10 & 5 & 0.783 & 0.0127 & 19.6 / 4.5 \\
+20 & 1 & \textbf{0.961} & 0.0063 & 5.1 / 2.4 \\
+20 & 3 & 0.922 & \textbf{0.0047} & 7.3 / \textbf{10.2} \\
+20 & 5 & 0.895 & 0.0225 & 15.6 / 9.2 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.9\columnwidth]{figures/fig3_tradeoff_horizon.pdf}
+\caption{Calibration and lead time against the forecast horizon at $W=20$.
+Lead time is bought cheaply between $H=1$ and $H=3$, and expensively beyond.}
+\label{fig:tradeoff}
+\end{figure}
+
+\subsection{Lead time and the cost of recalibration}
+\label{sec:leadtime}
+
+Fig.~\ref{fig:lead} details the reference configuration $W=20$, $H=1$, where
+the model reaches an F1 of 0.958, a raw ECE of 0.0087 and an isotonic ECE of
+0.0076. The raw figure is worth noting on its own: at $W=20$ the sequence
+model is already six to seven times better calibrated before any
+post-processing than the raw gradient boosting baseline of
+Table~\ref{tab:tabular}, and nearly four times better than the same
+architecture at $W=10$. It does not overtake the recalibrated baseline at
+0.0038, so post-hoc correction still buys something even on a model that
+starts well calibrated. Only 2.5
+percent of episodes are anticipated, meaning flagged at least one step before
+their first positive label.
+
+The left panel needs a caveat. Our lead-time measure counts positive
+predictions strictly before the onset of an episode, so a lead of zero groups
+together episodes flagged exactly at onset and episodes never flagged at all.
+The bar labelled at onset is the union of the two and is not a detection rate.
+The exploratory campaign, which did separate them on a comparable
+configuration, placed roughly forty-five percent of episodes in the first
+group and roughly fifty percent in the second. We therefore report the
+anticipation rate, which is what the measure supports, and make no claim about
+detection at onset from this figure.
+
+This figure should also be read together with the corresponding row of
+Table~\ref{tab:sweep}, which reports 5.1 percent anticipation for the same
+configuration. The difference is not noise: the sweep applies the decision
+threshold to raw probabilities, whereas Fig.~\ref{fig:lead} applies it to
+isotonically recalibrated ones. Recalibration corrects overconfidence by
+pulling probabilities down, and at a fixed threshold of 0.5 this mechanically
+removes borderline early positives. Recalibration therefore improved the
+reliability of the stated confidence and halved anticipation at the same time.
+The same configuration retrained also gave an isotonic ECE of 0.0063 in the
+sweep against 0.0076 here, which sets the scale of run-to-run variation on
+that quantity and explains why neither matches the 0.0044 obtained at the
+shorter window in Table~\ref{tab:arch}.
+
+Anticipation is not the only quantity the threshold moves.
+Table~\ref{tab:alarm} gives the alarm behaviour of the two model families
+before and after recalibration. The same downward shift that removes
+borderline early positives also removes borderline false ones: recalibration
+cuts the false alarm rate by two thirds on the gradient boosting model, from
+0.0593 to 0.0203, and by half on the GRU, from 0.0270 to 0.0139. Precision
+rises accordingly, to 0.926 and 0.981, and F1 rises with it, from 0.867 to
+0.876 on the tabular model and from 0.958 to 0.961 on the GRU.
+
+So recalibration at a fixed threshold is neither free nor purely costly. It
+trades sensitivity for specificity, and the terms of that trade differ sharply
+between the two families. The gradient boosting model gives up 8.3 points of
+recall to gain 3.9 points of false alarm rate, which is a poor exchange. The
+GRU gives up 1.2 points of recall for 1.3 points of false alarm rate, which is
+close to free. A model that was already well calibrated has less to lose when
+its probabilities are corrected, and that is a practical argument for the
+sequence models beyond their headline accuracy.
+
+The general point stands: recalibration is not free at a fixed threshold, and
+a deployment that recalibrates should re-tune its threshold on the operational
+cost of a missed early warning against the cost of a false one, instead of
+keeping 0.5 by inertia. Our numbers give both sides of that arithmetic but not
+the costs, which are an operator's to supply.
+
+\begin{table}[t]
+\caption{Alarm behaviour at the fixed 0.5 threshold. The false alarm rate is
+the fraction of non-degraded steps flagged as degraded. Counts are not
+comparable across the two families, whose test sets differ in size, but rates
+are.}
+\label{tab:alarm}
+\centering
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccc}
+\toprule
+Model and probabilities & FP & False alarm & Precision & Recall \\
+\midrule
+Gradient boosting, raw      & 3662 & 0.0593 & 0.824 & 0.915 \\
+Gradient boosting, isotonic & 1253 & 0.0203 & 0.926 & 0.832 \\
+GRU $W{=}20$, raw           & 280  & 0.0270 & 0.964 & \textbf{0.953} \\
+GRU $W{=}20$, isotonic      & 144  & \textbf{0.0139} & \textbf{0.981} & 0.941 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig4_lead_time.pdf}
+\caption{Detection breakdown and distribution of early lead times at $W=20$,
+$H=1$ with recalibrated probabilities. The left bar groups episodes flagged at
+onset with episodes never flagged, as explained in the text, and the tail of
+anticipated detections is thin.}
+\label{fig:lead}
+\end{figure}
+
+\subsection{Interval estimation}
+\label{sec:intervals}
+
+The plain quantile GRU reaches a coverage of 0.957 for a nominal ninety
+percent interval, at a mean width of 1.377 Mean Opinion Score points and a
+mean absolute error of the median prediction of 0.206. Overshooting the nominal level is not a
+success: it means the intervals are wider than the data requires, and a width
+of 1.377 on a five-point scale is close to uninformative.
+
+Mondrian conformalised quantile regression brings coverage to 0.898, the
+nominal level, and reduces the mean width to 0.838, a reduction of
+thirty-nine percent. Fig.~\ref{fig:cqr} shows the effect per regime. The
+correction is applied separately in the degraded and the acceptable regime.
+This matters because plain quantile regression over-covers mainly in the
+acceptable regime, where the conditional distribution of the score is wider,
+so a single global correction would have had to touch the already tight
+degraded intervals in order to fix it. Conditioning lets the correction act
+where the over-coverage actually sits.
+
+Monte Carlo dropout points the same way from a different angle. The mean
+epistemic standard deviation is 0.114 in the degraded regime and 0.422 in the
+acceptable one, so the model is markedly more certain when quality is poor.
+Stratifying the same quantity by allocated PRB shows a monotone rise from
+0.182 at five PRB to 0.432 at forty. A plausible reading is that degradation
+is driven by a small number of strongly indicative conditions, whereas the
+acceptable regime spans a wider variety of states mapping onto similar
+scores. We report this as an observation rather than an established
+mechanism.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\columnwidth]{figures/fig5_cqr_width.pdf}
+\caption{Mean interval width by regime. The Mondrian correction narrows the
+intervals substantially while restoring the nominal coverage that plain
+quantile regression overshot.}
+\label{fig:cqr}
+\end{figure}
+
+\subsection{Geographic shift}
+\label{sec:geo}
+
+Table~\ref{tab:loco} reports the leave-one-base-station-out results. F1 holds
+up reasonably, ranging from 0.793 to 0.898. Calibration does not. Raw ECE
+reaches 0.139 on the second site and roughly 0.096 on the first and fourth,
+against 0.0087 for the same model in distribution. That is a degradation by a
+factor of eleven on two sites and sixteen on the third, an order of magnitude,
+while F1 over the same three sites falls from 0.958 to between 0.793 and 0.898.
+Accuracy loses at most seventeen percent where calibration loses more than
+ninety percent of its quality. The one difference remaining between the
+reference and the held-out rows is that the reference model is trained on a
+single site rather than pooled over three, so a small part of the gap may be
+attributable to pooling rather than to the shift itself.
+
+The third site is the exception at a raw ECE of 0.0085, which is
+indistinguishable from the in-distribution 0.0087, and it should not be read
+as evidence of good transfer. It is the site with by far the lowest
+degradation rate, 0.043 against 0.33 to 0.38 for the other three, so its test
+set is dominated by clearly acceptable conditions on which the model is
+confidently and correctly negative. Since ECE weights each bin by its
+population, a test set concentrated in the lowest bin produces a small error
+almost mechanically. The site that shifts the most in base rate is therefore
+the one that looks best on this metric, which is a reason to read ECE
+alongside the class balance rather than on its own.
+
+Fig.~\ref{fig:ood} shows the same result ordered by degradation rate, with
+the raw and recalibrated errors side by side, and makes the two readings above
+visible at a glance: the tall pair belongs to the site whose base rate is
+closest to the pool, and the flat pair on the left to the outlier.
+
+Isotonic recalibration fitted on the three source sites transfers better than
+we anticipated, cutting the out-of-distribution error by eighty to
+eighty-seven percent on the three comparable sites. It does not close the
+gap entirely: the recalibrated error sits between 0.0125 and 0.0246 on those
+sites, that is between one and a half and three and a quarter times the
+in-distribution 0.0076. The reduction is nonetheless the single most effective
+intervention in this study, taking an order-of-magnitude failure down to a
+factor of two or three, without ever seeing the target site. What a short
+labelled slice from that site would buy is the remaining factor, not the bulk
+of it.
+
+\begin{table}[t]
+\caption{Leave-one-base-station-out, $W=20$, $H=1$. The reference row is the
+single-site GRU at the same window and horizon, so it differs from the
+held-out rows only in being trained on one site instead of pooled over three.}
+\label{tab:loco}
+\centering
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccc}
+\toprule
+Held-out site & Degr. rate & F1 & ECE raw & ECE iso. \\
+\midrule
+BS1 & 0.376 & 0.898 & 0.0974 & 0.0125 \\
+BS2 & 0.325 & 0.793 & \textbf{0.1393} & \textbf{0.0246} \\
+BS3 & 0.043 & 0.877 & 0.0085 & 0.0060 \\
+BS4 & 0.367 & 0.857 & 0.0956 & 0.0190 \\
+\midrule
+\textit{In distribution} & \textit{0.266} & \textit{0.958} & \textit{0.0087} & \textit{0.0076} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.9\columnwidth]{figures/fig6_ood_loco.pdf}
+\caption{Calibration on unseen base stations, ordered by degradation rate.
+Recalibration fitted on the source sites removes most of the raw error but
+not all of it, and the leftmost site owes its low error to a base rate far
+below the others rather than to better transfer.}
+\label{fig:ood}
+\end{figure}
+
+\subsection{Temporal shift}
+\label{sec:temporal}
+
+Geography is not the only way a deployed twin drifts, so we also tested time.
+The first base station spans roughly thirty days of traces. We trained on the
+first half, calibrated on the following tenth, and split the remainder into
+five successive slices lying between two and ten days after the end of
+training.
+
+Calibration does not degrade over that span. The raw ECE across the five
+slices stays between 0.0039 and 0.0088 with no monotone trend, and the
+recalibrated values behave the same way, this despite the degradation rate
+itself moving between 0.329 and 0.426 from one slice to the next. A
+calibrator fitted once therefore remained valid over the following ten days
+even though the underlying event rate did not hold still.
+
+The contrast with the geographic result is the useful part. The same model
+family loses most of its calibration when moved to an unseen site and loses
+none of it over ten days on a known site. On this evidence, and within these
+bounds, recalibrating on arrival at a new location looks like the better use
+of effort than recalibrating on a fixed schedule. We would not put it more
+strongly, and one asymmetry in the comparison deserves naming. The two shifts
+are not matched in magnitude. We moved the model to a different site with its
+own radio environment and its own base rate, and we moved it ten days forward
+on a site it already knew. What the paper contrasts is the two displacements
+this dataset allowed, not space against time in general. A six-month temporal
+displacement might well behave like a geographic one, and nothing here rules
+that out. The temporal result is an absence of detected drift over a short
+window rather than a demonstration that drift does not occur, and this dataset
+offers no way to test seasonal change or a network reconfiguration.
+
+\subsection{What the model actually uses}
+
+Fig.~\ref{fig:attr} shows the gradient saliency of the reference GRU. The
+temporal profile is sharply concentrated on the final steps of the window,
+and the feature ranking places distance to the base station well ahead of
+throughput, current Mean Opinion Score, allocated PRB and packet loss.
+
+The Transformer trained on the same $W=20$, $H=1$ split reaches an F1 of
+0.958 and an isotonic ECE of 0.0072, matching the reference GRU of
+Section~\ref{sec:leadtime} on both counts, and places sixty-five percent of its
+first-layer attention mass on the last three steps of a twenty-step window,
+against fifteen percent for a uniform allocation. Two architectures with
+different inductive biases therefore converge on near-Markovian behaviour.
+
+This explains the thin anticipation tail in Fig.~\ref{fig:lead}. The models
+are not failing to use history: there is comparatively little predictive
+signal in it at this horizon. Lead time on this task is bounded by the
+forecast horizon rather than by the encoder, and a longer window will not fix
+it.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig7_attribution.pdf}
+\caption{GRU gradient saliency over the window and over features. The
+temporal mass is concentrated on the final steps, and distance to the serving
+base station dominates the feature ranking.}
+\label{fig:attr}
+\end{figure}
+
+\subsection{Grounded explanation}
+\label{sec:llm}
+
+The explanation layer receives an evidence object holding the predicted
+event, the calibrated confidence, the attribution over features and the
+current and previous values of the observed variables, and must produce a
+short text the operator can verify line by line against that object. We
+evaluated on twenty stratified cases, five each of true positive, false
+positive, false negative and true negative, judged manually on factual
+grounding and on the correct labelling of a degradation as newly starting or
+already ongoing.
+
+Table~\ref{tab:llm} traces the iterations. The first prompt was unusable,
+with a third of the cited values absent from the evidence. Tightening the
+prompt raised factual grounding to about ninety percent but exposed a second
+failure the first version had masked: the model labelled a degradation as
+newly starting when the evidence showed the score unchanged, in five of the
+seven cases concerned, which caps the overall onset accuracy of that version
+at sixty-five percent. A third revision improved this to seventy percent, and
+there it stalled.
+
+Substituting Qwen2.5-7B-Instruct for Mistral-7B-Instruct while keeping prompt
+and evidence schema identical raised that criterion to twenty out of twenty,
+with no new value hallucination. We report this because the practical lesson
+is narrower than a general ranking of prompting against model choice. Prompt
+revision did the work on factual grounding, carrying it from sixty-five to
+about ninety percent, and was not the limiting factor there. It was on the
+onset criterion that it stalled at seventy percent, and that one model
+substitution resolved in a single step. The two levers addressed different
+failures, and the failure prompt revision could not fix was fixed by changing
+the model. We also note a subtler regression, in that on
+false positive cases the stronger model tends to blend its own reading of the
+current state into the restatement of what was predicted, which weakens
+exactly the information a false positive should convey.
+
+A fourth attempt, the dual-audience prompt of Table~\ref{tab:llm}, asked for
+text readable by a non-expert and auditable by an expert in a single block. It regressed on both counts. The output became a
+list of every variable with its attribution percentage, which is less
+accessible rather than more, the four-part structure was lost, and one
+fabricated trend reappeared. The instructive part is that the two audiences
+pull in opposite directions inside a single free-text block.
+
+The design we retain follows from this. Every quantity the explanation
+asserts, the dominant cause, the ranking of causes, the direction of change
+of each variable and the reading of the confidence value, is computed by a
+deterministic function and placed in the evidence object. The language model
+is left with verbalisation only, and the output is split into an operator
+summary carrying no numbers and an auditable technical block carrying all of
+them. The deterministic functions are unit-tested and run without a GPU, so
+the faithfulness of the numerical content no longer depends on the model at
+all.
+
+\begin{table}[t]
+\caption{Explanation layer, twenty stratified cases judged manually. Onset
+accuracy is the rate of correctly distinguishing a new degradation from an
+ongoing one.}
+\label{tab:llm}
+\centering
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llcc}
+\toprule
+Model & Prompt & Factual & Onset \\
+\midrule
+Mistral-7B-Instruct & v1 & 65\% & -- \\
+Mistral-7B-Instruct & v2 & $\sim$90\% & 65\% \\
+Mistral-7B-Instruct & v3 & $\sim$90\% & 70\% \\
+Qwen2.5-7B-Instruct & v3 (identical) & $\sim$90\% & \textbf{100\%} \\
+Qwen2.5-7B-Instruct & dual-audience & regression & -- \\
+\midrule
+Qwen2.5-7B + tools & structured & by construction & by construction \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%------------------------------------------------------------------------------
+\section{Discussion}
+\label{sec:discussion}
+
+\textbf{On the calibration of sequence models.} Our sequence models are both
+more accurate and better calibrated before recalibration than the gradient
+boosting baseline, and Section~\ref{sec:baselines} showed that this is not an
+isolated pair: raw calibration error falls monotonically across five models,
+from 0.1085 for the network-only logistic regression to 0.0087 for the GRU at
+$W=20$, as each becomes better matched to the task. We would rather explain
+that ordering than claim it as a general result. Guo et al.~\cite{guo2017} studied networks trained to near-zero
+training error on image classification, where overconfidence follows from
+prolonged fitting of a low-noise objective. Our setting differs in three ways
+that all push against overconfidence: training is short, the class weighting
+in the loss penalises confident errors on the minority class, and the target
+retains genuine aleatoric noise so the optimum is not a near-deterministic
+function. The honest summary is that overconfidence is a property of a
+training regime rather than of depth as such.
+
+\textbf{On accuracy as a proxy for reliability.} The horizon sweep and the
+geographic shift study both show accuracy and calibration moving apart, and
+in both cases calibration moves more. On an unseen site the gap is stark: F1
+falls by at most seventeen percent while the raw calibration error rises
+elevenfold to sixteenfold. This is the finding we would carry into
+deployment. A twin monitored on F1 alone can lose most of the meaning of its
+probabilities without triggering any alarm.
+
+\textbf{On where recalibration effort belongs.} Calibration collapsed on an
+unseen site and held over ten days on a known one. Within the span we could
+test, periodic recalibration addresses a failure mode we did not observe while
+per-site recalibration addresses one we did, which is a reason to prioritise
+the second. It is not a reason to drop the first, since ten days on one site
+cannot rule out drift over the horizons a deployment actually runs for.
+
+\textbf{On what recalibration costs.} Isotonic regression improved every
+calibration metric we measured and left resolution untouched. At a fixed
+threshold it also halved anticipation and cut the false alarm rate by half to
+two thirds. Reporting either side alone would be misleading. These are not
+separate effects but one mechanism seen from three angles, since pulling
+probabilities down moves every count that sits near the threshold. What
+matters operationally is that the exchange rate between the two is far better
+for the well-calibrated sequence model than for the tabular one.
+
+%------------------------------------------------------------------------------
+\section{Limitations}
+\label{sec:limitations}
+
+The Mean Opinion Score in 5G-QoERA is computed from network conditions rather
+than collected from viewers, so every claim here is a claim about a modelled
+quality indicator. One concrete way to test whether the calibration
+properties survive on measured quality would be to repeat the audit on a
+dataset with observed stalling events, and the YouTube 5G benchmark of Mustafa et
+al.~\cite{mustafa2024} is a suitable candidate.
+
+The twin forecasts at a single fixed operating point, 1080p at 4000~kbps.
+Adaptive streaming, where the player lowers the bitrate in response to the
+same conditions the model is watching, is a different and harder problem, and
+nothing here transfers to it without a fresh audit.
+
+Four base stations is a small basis for the geographic conclusion, and the
+effect is not uniform across them. It appears on the three sites whose
+degradation rate resembles the training pool and is absent on the fourth,
+which Section~\ref{sec:geo} attributes to its very different base rate. That
+reading is plausible but untestable with four sites, so the magnitude should
+be treated as indicative and the exception as unexplained rather than
+explained away.
+
+The temporal study covers ten days on a single site, which is what the dataset
+allows and no more. It is evidence that a calibrator survives short horizons,
+not that it survives seasonal change or a network reconfiguration. It is also
+a smaller displacement than the geographic one it is contrasted with, so the
+comparison between the two should be read as a comparison of what we could
+test rather than of space against time.
+
+The explanation layer is evaluated on twenty cases by manual judgement. This
+is enough to identify failure modes and to show that one of them disappears
+under a model substitution. It is not enough to state rates with confidence
+intervals, and the percentages in Table~\ref{tab:llm} should be read
+accordingly. The two rows relating to the tool-augmented design are marked as
+holding by construction because the quantities in question are computed
+rather than generated, which removes the failure mode instead of reducing its
+frequency.
+
+Finally, the reported numbers come from single training runs. Where two
+configurations differ by less than about one point of F1, as with the GRU and
+the bidirectional LSTM, we have treated them as indistinguishable rather than
+ranking them.
+
+%------------------------------------------------------------------------------
+\section{Conclusion}
+
+We built a chronological replay twin for 5G Quality of Experience forecasting
+and audited the calibration of its probabilities rather than only their
+accuracy. Sequence models were more accurate and better calibrated than a
+cross-layer gradient boosting baseline before any post-processing, which we
+attribute to the training regime rather than to architecture. Calibration
+degraded faster than accuracy when the forecast horizon was extended and when
+the model was moved to an unseen base station, while holding over the ten days
+of temporal drift this dataset let us test on a known site, which is a reason
+to prioritise per-site recalibration over periodic recalibration rather than
+to abandon the latter. Mondrian conformalised
+quantile regression reached nominal coverage at a substantially narrower
+interval than plain quantile regression. Isotonic recalibration improved every
+reliability metric and left resolution untouched, while at a fixed threshold
+halving anticipation and cutting false alarms by half to two thirds, an
+exchange that was close to free for the sequence model and poor for the
+tabular one. For the explanation
+layer, prompt revision and model substitution addressed different failures,
+the one that resisted three prompt revisions was resolved by a single model
+change, and moving all computation into deterministic tools removed the
+remaining failure modes by construction.
+
+The immediate extensions are replication on a dataset with measured rather
+than computed quality scores, a longer temporal horizon than this dataset
+permits, and threshold selection driven by the operational cost of a missed
+early warning rather than by the default of 0.5.
+
+%------------------------------------------------------------------------------
+\section*{Acknowledgment}
+
+This mini-project was carried out for the AI for IoT course at aivancity
+school of AI \& Data for Business \& Society, under the supervision of
+Prof. Abdelhamid Mellouk.
+
+%------------------------------------------------------------------------------
+\begin{thebibliography}{00}
+
+\bibitem{boffetti2025}
+E. Boffetti, A. Rago, G. Piro, and G. Boggia, ``5G-QoERA: An integrated
+dataset for QoE assessment in 5G NR based on user mobility, radio map,
+scheduling decisions, and application details,'' in \emph{Proc. IEEE Wireless
+Communications and Networking Conference (WCNC)}, Milan, Italy, 2025.
+
+\bibitem{mustafa2024}
+R. U. Mustafa, C. Barakat, and C. E. Rothenberg, ``YouTube goes 5G: QoE
+benchmarking and ML-based stall prediction,'' in \emph{Proc. IEEE Wireless
+Communications and Networking Conference (WCNC)}, Dubai, UAE, Apr. 2024.
+
+\bibitem{platt1999}
+J. Platt, ``Probabilistic outputs for support vector machines and comparisons
+to regularized likelihood methods,'' in \emph{Advances in Large Margin
+Classifiers}. Cambridge, MA, USA: MIT Press, 1999, pp. 61--74.
+
+\bibitem{zadrozny2002}
+B. Zadrozny and C. Elkan, ``Transforming classifier scores into accurate
+multiclass probability estimates,'' in \emph{Proc. 8th ACM SIGKDD Int. Conf.
+Knowledge Discovery and Data Mining (KDD)}, 2002, pp. 694--699.
+
+\bibitem{niculescu2005}
+A. Niculescu-Mizil and R. Caruana, ``Predicting good probabilities with
+supervised learning,'' in \emph{Proc. 22nd Int. Conf. Machine Learning
+(ICML)}, 2005, pp. 625--632.
+
+\bibitem{naeini2015}
+M. P. Naeini, G. F. Cooper, and M. Hauskrecht, ``Obtaining well calibrated
+probabilities using Bayesian binning,'' in \emph{Proc. 29th AAAI Conf.
+Artificial Intelligence}, 2015, pp. 2901--2907.
+
+\bibitem{guo2017}
+C. Guo, G. Pleiss, Y. Sun, and K. Q. Weinberger, ``On calibration of modern
+neural networks,'' in \emph{Proc. 34th Int. Conf. Machine Learning (ICML)},
+2017, pp. 1321--1330.
+
+\bibitem{gal2016}
+Y. Gal and Z. Ghahramani, ``Dropout as a Bayesian approximation: Representing
+model uncertainty in deep learning,'' in \emph{Proc. 33rd Int. Conf. Machine
+Learning (ICML)}, 2016, pp. 1050--1059.
+
+\bibitem{romano2019}
+Y. Romano, E. Patterson, and E. J. Cand\`es, ``Conformalized quantile
+regression,'' in \emph{Advances in Neural Information Processing Systems
+(NeurIPS)}, vol. 32, 2019, pp. 3543--3553.
+
+\bibitem{vovk2005}
+V. Vovk, A. Gammerman, and G. Shafer, \emph{Algorithmic Learning in a Random
+World}. New York, NY, USA: Springer, 2005.
+
+\bibitem{jiang2023}
+A. Q. Jiang \emph{et al.}, ``Mistral 7B,'' arXiv:2310.06825, 2023.
+
+\bibitem{qwen2024}
+Qwen Team, ``Qwen2.5 technical report,'' arXiv:2412.15115, 2024.
+
+\bibitem{ke2017}
+G. Ke, Q. Meng, T. Finley, T. Wang, W. Chen, W. Ma, Q. Ye, and T.-Y. Liu,
+``LightGBM: A highly efficient gradient boosting decision tree,'' in
+\emph{Advances in Neural Information Processing Systems (NeurIPS)}, vol. 30,
+2017, pp. 3146--3154.
+
+\bibitem{vaswani2017}
+A. Vaswani, N. Shazeer, N. Parmar, J. Uszkoreit, L. Jones, A. N. Gomez,
+{\L}. Kaiser, and I. Polosukhin, ``Attention is all you need,'' in
+\emph{Advances in Neural Information Processing Systems (NeurIPS)}, vol. 30,
+2017, pp. 5998--6008.
+
+\bibitem{simonyan2014}
+K. Simonyan, A. Vedaldi, and A. Zisserman, ``Deep inside convolutional
+networks: Visualising image classification models and saliency maps,'' in
+\emph{Int. Conf. Learning Representations (ICLR) Workshop}, 2014.
+
+\end{thebibliography}
+
+\end{document}

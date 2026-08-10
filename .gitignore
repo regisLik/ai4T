@@ -1,0 +1,23 @@
+# 5G-QoERA dataset (~1.1 GB per copy, files exceed GitHub's 100 MB limit).
+# Fetch it with: git clone https://github.com/telematics-lab/5G-QoERA.git
+results_ai4_iot_1/5G-QoERA/
+results_ai4_iot_exp/5G-QoERA/
+5G-QoERA/
+
+# Kaggle / Jupyter artifacts
+.virtual_documents/
+**/.virtual_documents/
+**/catboost_info/
+**/.ipynb_checkpoints/
+results_ai4_iot_exp/state.db
+
+# LaTeX build files (main.pdf, the deliverable, IS tracked)
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz
+*.toc

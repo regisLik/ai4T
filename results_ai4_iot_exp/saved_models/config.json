@@ -1,0 +1,40 @@
+{
+  "seq_features": [
+    "Tput",
+    "dist_to_bs",
+    "NPRB",
+    "PLR_4000_current",
+    "MOS_4000kbps"
+  ],
+  "target_col": "MOS_4000kbps",
+  "mos_threshold": 3.0,
+  "bs_coords": {
+    "1": [
+      41.907008,
+      12.5048333
+    ],
+    "2": [
+      41.9097288,
+      12.5103417
+    ],
+    "3": [
+      41.9101547,
+      12.4978939
+    ],
+    "4": [
+      41.9172276,
+      12.5049841
+    ]
+  },
+  "reference_config": {
+    "window": 20,
+    "horizon": 1
+  },
+  "architectures": {
+    "SequenceClassifier": "GRU/LSTM/BiLSTM, hidden=64, head 64->32->1",
+    "TimeSeriesTransformer": "d_model=64, nhead=4, layers=2, mean pooling",
+    "SequenceQuantileRegressor": "GRU, 3 quantiles [0.05,0.5,0.95]",
+    "SequenceRegressor": "GRU, dropout=0.3 for MC dropout"
+  },
+  "note": "Reload weights with the classes defined in Sections 3 and 6."
+}

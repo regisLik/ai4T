@@ -1,0 +1,157 @@
+case_id,category,true_label,predicted_label,calibrated_confidence,evidence,explanation
+186453,TP,1,1,0.99,"{""predicted_event"": ""QoE degradation (MOS < 3)"", ""video_resolution"": ""1080p"", ""video_bitrate_kbps"": 4000, ""calibrated_confidence"": 0.99, ""current_MOS"": 1.62, ""previous_MOS"": 1.62, ""current_throughput_Mbps"": 3.24, ""previous_throughput_Mbps"": 3.24, ""distance_to_BS_meters"": 247.4, ""previous_distance_to_BS_meters"": 247.4, ""allocated_PRB"": 15, ""packet_loss_rate_pct"": 19.0, ""previous_packet_loss_rate_pct"": 19.0}","Predicted Event: QoE degradation (MOS < 3)
+
+(a) Likely Causes (NEW ONSET): The packet loss rate remains consistently high at 19.0%, suggesting network congestion or poor signal quality. The current MOS of 1.62, though persistently low, indicates a noticeable decline in user experience.
+
+(b) Confidence Level: The calibrated_confidence of 0.99 indicates a strong likelihood of QoE degradation.
+
+(c) Operator Action: Given the high confidence level, it is advisable for the operator to verify the network congestion and signal quality at the user's location.
+
+(d) Verification Steps: Investigate network congestion by monitoring traffic levels and resource allocation. Assess signal quality by measuring signal strength and signal-to-noise ratio (SNR) at the user's location. If necessary, adjust network parameters to improve QoE."
+270036,TP,1,1,0.998,"{""predicted_event"": ""QoE degradation (MOS < 3)"", ""video_resolution"": ""1080p"", ""video_bitrate_kbps"": 4000, ""calibrated_confidence"": 0.998, ""current_MOS"": 1.1, ""previous_MOS"": 1.1, ""current_throughput_Mbps"": 2.98, ""previous_throughput_Mbps"": 2.98, ""distance_to_BS_meters"": 281.4, ""previous_distance_to_BS_meters"": 269.1, ""allocated_PRB"": 20, ""packet_loss_rate_pct"": 25.6, ""previous_packet_loss_rate_pct"": 25.6}","Predicted Event: QoE degradation (MOS < 3)
+
+Likely Causes (NEW ONSET): The persistent high packet loss rate (25.6%) indicates a network congestion issue, potentially due to increased traffic or inadequate resource allocation. The distance to the base station has slightly increased (281.4m vs 269.1m), which could impact signal strength and quality.
+
+Confidence Level: The calibrated confidence of 0.998 indicates a strong likelihood of QoE degradation.
+
+Operator Action: Given the high confidence level, it is advisable for the operator to verify the cause by checking network congestion levels, signal strength at the user's location, and resource allocation efficiency. Addressing these issues may help improve the QoE for the 5G video streaming service."
+97617,TP,1,1,0.998,"{""predicted_event"": ""QoE degradation (MOS < 3)"", ""video_resolution"": ""1080p"", ""video_bitrate_kbps"": 4000, ""calibrated_confidence"": 0.998, ""current_MOS"": 2.34, ""previous_MOS"": 4.83, ""current_throughput_Mbps"": 3.5, ""previous_throughput_Mbps"": 5.63, ""distance_to_BS_meters"": 214.9, ""previous_distance_to_BS_meters"": 153.0, ""allocated_PRB"": 10, ""packet_loss_rate_pct"": 12.6, ""previous_packet_loss_rate_pct"": 0.0}","**Predicted Event**: QoE degradation (MOS < 3)
+
+**Likely Causes (NEW ONSET)**: The significant increase in packet loss rate (12.6% vs 0.0%) suggests network congestion or poor signal quality. The increased distance to the base station (214.9m vs 153.0m) may also contribute to signal degradation.
+
+**Confidence Level**: The calibrated_confidence of 0.998 indicates a high level of confidence in the prediction of QoE degradation.
+
+**Operator Action**: Verify network congestion levels, signal strength, and packet loss rate at the current location. Consider reallocating resources or adjusting the base station's coverage to reduce distance from the user.
+
+**Verification**: Monitor MOS, packet loss rate, and throughput after adjustments to confirm improvement in QoE."
+67887,TP,1,1,1.0,"{""predicted_event"": ""QoE degradation (MOS < 3)"", ""video_resolution"": ""1080p"", ""video_bitrate_kbps"": 4000, ""calibrated_confidence"": 1.0, ""current_MOS"": 1.0, ""previous_MOS"": 1.62, ""current_throughput_Mbps"": 2.41, ""previous_throughput_Mbps"": 3.24, ""distance_to_BS_meters"": 194.3, ""previous_distance_to_BS_meters"": 166.4, ""allocated_PRB"": 5, ""packet_loss_rate_pct"": 39.8, ""previous_packet_loss_rate_pct"": 19.0}","**Predicted Event**: QoE degradation (MOS < 3)
+
+**Likely Causes (NEW ONSET)**: The significant increase in packet loss rate (39.8% vs 19.0%) suggests network congestion or poor radio link quality. The reduced throughput (2.41 Mbps vs 3.24 Mbps) and increased distance to the base station (194.3 m vs 166.4 m) may also contribute to this degradation.
+
+**Confidence Level**: The calibrated_confidence of 1.0 indicates strong confidence in the prediction of QoE degradation.
+
+**Operator Action**: Verify the network load, radio link quality, and potential interference sources in the area. Adjust resource allocation, such as PRBs, to improve network performance and reduce packet loss.
+
+**Verification**: Monitor MOS, packet loss rate, and throughput after adjustments to confirm improvements in QoE."
+22991,TP,1,1,1.0,"{""predicted_event"": ""QoE degradation (MOS < 3)"", ""video_resolution"": ""1080p"", ""video_bitrate_kbps"": 4000, ""calibrated_confidence"": 1.0, ""current_MOS"": 1.0, ""previous_MOS"": 3.38, ""current_throughput_Mbps"": 2.02, ""previous_throughput_Mbps"": 3.75, ""distance_to_BS_meters"": 233.3, ""previous_distance_to_BS_meters"": 151.2, ""allocated_PRB"": 5, ""packet_loss_rate_pct"": 49.4, ""previous_packet_loss_rate_pct"": 6.2}","NEW ONSET: QoE degradation (MOS < 3) is predicted, with a calibrated_confidence of 1.0.
+
+Likely causes for this degradation include a significant increase in packet loss rate (49.4% vs 6.2%), a decrease in throughput (2.02 Mbps vs 3.75 Mbps), and an increase in distance to the base station (233.3 m vs 151.2 m).
+
+The high confidence level indicates strong evidence for QoE degradation. However, before taking action, the operator should verify the accuracy of the network digital twin data, particularly the packet loss rate and throughput measurements. It's also important to investigate potential network configuration changes that may have affected these metrics."
+137824,FP,0,1,0.531,"{""predicted_event"": ""QoE degradation (MOS < 3)"", ""video_resolution"": ""1080p"", ""video_bitrate_kbps"": 4000, ""calibrated_confidence"": 0.531, ""current_MOS"": 4.21, ""previous_MOS"": 4.21, ""current_throughput_Mbps"": 3.9, ""previous_throughput_Mbps"": 3.9, ""distance_to_BS_meters"": 197.3, ""previous_distance_to_BS_meters"": 184.8, ""allocated_PRB"": 10, ""packet_loss_rate_pct"": 2.4, ""previous_packet_loss_rate_pct"": 2.4}","Predicted Event: QoE degradation (MOS < 3)
+
+(a) The predicted event suggests a potential decrease in video streaming quality, as indicated by the MOS score dropping below 3.
+
+(b) ONGOING/PERSISTENT: The current and previous MOS, video resolution, video bitrate, throughput, distance to the base station, allocated PRB, and packet loss rate are all consistent. This persistence may be due to the network configuration or user behavior remaining unchanged.
+
+(c) The calibrated_confidence of 0.531 indicates a moderate level of uncertainty, suggesting that the prediction may not be definitive.
+
+(d) To verify the prediction, the operator should monitor the network for any changes in user behavior, network configuration, or environmental factors that could impact QoE. If the prediction persists, further investigation may be necessary to identify the root cause."
+215811,FP,0,1,0.65,"{""predicted_event"": ""QoE degradation (MOS < 3)"", ""video_resolution"": ""1080p"", ""video_bitrate_kbps"": 4000, ""calibrated_confidence"": 0.65, ""current_MOS"": 4.83, ""previous_MOS"": 4.83, ""current_throughput_Mbps"": 4.1, ""previous_throughput_Mbps"": 7.17, ""distance_to_BS_meters"": 223.6, ""previous_distance_to_BS_meters"": 156.4, ""allocated_PRB"": 15, ""packet_loss_rate_pct"": 0.0, ""previous_packet_loss_rate_pct"": 0.0}","Predicted Event: QoE degradation (MOS < 3)
+
+(a) The predicted event suggests a potential decrease in user experience quality, as the Model of Service (MOS) score, a measure of perceived quality, is expected to drop below 3.
+
+(b) NEW ONSET: The current throughput (4.1 Mbps) has significantly decreased from the previous value (7.17 Mbps), which may be causing the MOS to drop, despite maintaining a high resolution (1080p) and low packet loss rate (0.0%). The increased distance to the base station (223.6 meters) might also contribute to the throughput reduction.
+
+(c) The calibrated confidence of 0.65 indicates a moderate level of confidence in the prediction, which may not be high enough to make immediate decisions, but it does warrant further investigation.
+
+(d) To verify the prediction, the operator should investigate the reasons for the reduced throughput, such as network congestion, interference, or hardware issues. Additionally, they should monitor the MOS score over time to confirm the trend and assess"
+84431,FP,0,1,0.631,"{""predicted_event"": ""QoE degradation (MOS < 3)"", ""video_resolution"": ""1080p"", ""video_bitrate_kbps"": 4000, ""calibrated_confidence"": 0.631, ""current_MOS"": 4.83, ""previous_MOS"": 4.83, ""current_throughput_Mbps"": 4.74, ""previous_throughput_Mbps"": 7.3, ""distance_to_BS_meters"": 158.1, ""previous_distance_to_BS_meters"": 119.9, ""allocated_PRB"": 10, ""packet_loss_rate_pct"": 0.0, ""previous_packet_loss_rate_pct"": 0.0}","Predicted Event: QoE degradation (MOS < 3)
+
+Likely Causes (NEW ONSET): The decrease in throughput from 7.3 Mbps to 4.74 Mbps may be causing the degradation in QoE, as the video bitrate (4000 kbps) remains constant. The increased distance to the base station (158.1 meters from 119.9 meters) could also contribute to the degradation.
+
+Confidence Level: The calibrated_confidence of 0.631 indicates a moderate level of confidence in the prediction of QoE degradation.
+
+Operator Action: Verify the network conditions, particularly the throughput and distance to the base station, to confirm the cause of the degradation. If confirmed, consider network optimization strategies to improve throughput and reduce distance to the base station for users experiencing QoE degradation.
+
+Verification: Monitor network conditions, including throughput, distance to the base station, and user feedback, to assess the impact of any changes made to improve QoE."
+565619,FP,0,1,0.505,"{""predicted_event"": ""QoE degradation (MOS < 3)"", ""video_resolution"": ""1080p"", ""video_bitrate_kbps"": 4000, ""calibrated_confidence"": 0.505, ""current_MOS"": 4.83, ""previous_MOS"": 4.83, ""current_throughput_Mbps"": 4.22, ""previous_throughput_Mbps"": 8.46, ""distance_to_BS_meters"": 255.4, ""previous_distance_to_BS_meters"": 183.1, ""allocated_PRB"": 40, ""packet_loss_rate_pct"": 0.0, ""previous_packet_loss_rate_pct"": 0.0}","Predicted Event: QoE degradation (MOS < 3)
+
+Likely Causes (NEW ONSET): The significant drop in throughput from 8.46 Mbps to 4.22 Mbps may be causing the degradation, as the video bitrate (4000 kbps) remains constant. This decrease in throughput could be due to increased network congestion or a change in the user's location closer to the cell edge.
+
+Confidence Level: The calibrated_confidence of 0.505 indicates a moderate level of uncertainty, suggesting that while there is some evidence for QoE degradation, it is not definitive.
+
+Operator Action: Verify the cause of the drop in throughput by investigating network congestion levels, user device capabilities, and potential changes in network configuration or user location.
+
+Note: Despite the predicted QoE degradation, the current MOS remains high at 4.83, indicating that the network is still providing a good user experience, albeit with potential future issues."
+147344,FP,0,1,0.645,"{""predicted_event"": ""QoE degradation (MOS < 3)"", ""video_resolution"": ""1080p"", ""video_bitrate_kbps"": 4000, ""calibrated_confidence"": 0.645, ""current_MOS"": 4.83, ""previous_MOS"": 4.83, ""current_throughput_Mbps"": 4.74, ""previous_throughput_Mbps"": 5.63, ""distance_to_BS_meters"": 174.5, ""previous_distance_to_BS_meters"": 155.0, ""allocated_PRB"": 10, ""packet_loss_rate_pct"": 0.0, ""previous_packet_loss_rate_pct"": 0.0}","Predicted Event: QoE degradation (MOS < 3)
+
+1. ONGOING/PERSISTENT: The current MOS (4.83) and previous MOS are equal, indicating a continuing state of high-quality video streaming.
+
+2. Likely Causes: The persistence of high QoE may be due to the stable video resolution (1080p), bitrate (4000 kbps), and packet loss rate (0.0%). However, a slight decrease in throughput (4.74 Mbps vs 5.63 Mbps) and an increase in distance to the base station (174.5 m vs 155.0 m) may contribute to the persistence of the high QoE, as these factors can impact signal strength and quality.
+
+3. Confidence Level: The calibrated_confidence of 0.645 indicates a moderate level of confidence in the prediction of QoE degradation.
+
+4. Operator Action: To verify the prediction, the operator should investigate the network conditions in the area, including"
+138615,FN,1,0,0.047,"{""predicted_event"": ""No degradation expected"", ""video_resolution"": ""1080p"", ""video_bitrate_kbps"": 4000, ""calibrated_confidence"": 0.047, ""current_MOS"": 4.83, ""previous_MOS"": 4.83, ""current_throughput_Mbps"": 7.3, ""previous_throughput_Mbps"": 6.53, ""distance_to_BS_meters"": 120.6, ""previous_distance_to_BS_meters"": 141.0, ""allocated_PRB"": 10, ""packet_loss_rate_pct"": 0.0, ""previous_packet_loss_rate_pct"": 0.0}","Predicted Event: No degradation expected
+
+(a) The predicted event suggests that the Quality of Experience (QoE) for the 5G video streaming service is expected to remain stable, as indicated by the current MOS (4.83) and the calibrated_confidence (0.047) close to 0.0, indicating strong confidence in ""no degradation"".
+
+(b) Given the ongoing/persistent state, the persistence of high MOS values (4.83) could be due to the consistent video resolution (1080p), video bitrate (4000 kbps), and low packet loss rate (0.0%). The distance to the Base Station (BS) has decreased from 141.0 meters to 120.6 meters, which might contribute to the stable throughput (7.3 Mbps from 6.53 Mbps). However, the allocated PRB remains constant at 10, and there is no packet loss.
+
+(c) The confidence level is high enough to support an operator decision, as the calibrated_conf"
+224278,FN,1,0,0.311,"{""predicted_event"": ""No degradation expected"", ""video_resolution"": ""1080p"", ""video_bitrate_kbps"": 4000, ""calibrated_confidence"": 0.311, ""current_MOS"": 4.83, ""previous_MOS"": 4.83, ""current_throughput_Mbps"": 12.04, ""previous_throughput_Mbps"": 11.02, ""distance_to_BS_meters"": 76.2, ""previous_distance_to_BS_meters"": 114.1, ""allocated_PRB"": 15, ""packet_loss_rate_pct"": 0.0, ""previous_packet_loss_rate_pct"": 0.0}","Predicted Event: No degradation expected
+
+(a) The predicted event suggests that the Quality of Experience (QoE) for the 5G video streaming service is expected to remain stable, as indicated by the current and previous MOS values being equal (4.83). This stability is likely due to the consistent video resolution (1080p), bitrate (4000 kbps), and packet loss rate (0.0%).
+
+(b) In this ONGOING/PERSISTENT state, the causes for the maintained quality level can be attributed to the optimized network configuration, including the current throughput (12.04 Mbps compared to the previous 11.02 Mbps), the distance to the base station (76.2 meters compared to the previous 114.1 meters), and the allocated PRB (15).
+
+(c) The calibrated_confidence of 0.311 indicates a moderate level of uncertainty, suggesting that while there is a prediction of no degradation, there is still some room for variation.
+
+(d) To verify this prediction,"
+607943,FN,1,0,0.074,"{""predicted_event"": ""No degradation expected"", ""video_resolution"": ""1080p"", ""video_bitrate_kbps"": 4000, ""calibrated_confidence"": 0.074, ""current_MOS"": 1.0, ""previous_MOS"": 1.0, ""current_throughput_Mbps"": 2.86, ""previous_throughput_Mbps"": 2.86, ""distance_to_BS_meters"": 270.7, ""previous_distance_to_BS_meters"": 292.2, ""allocated_PRB"": 40, ""packet_loss_rate_pct"": 28.6, ""previous_packet_loss_rate_pct"": 28.6}","(a) Predicted Event: No degradation expected in QoE for the 5G video streaming service.
+(b) NEW ONSET: Despite a consistent high packet loss rate (28.6%), the current MOS (1.0) remains stable, suggesting the video streaming service has adapted to this loss rate. The stable throughput (2.86 Mbps) and distance to the base station (270.7 meters) may also contribute to the service's resilience.
+(c) Confidence Level: The calibrated_confidence of 0.074 indicates a strong confidence in no degradation.
+(d) Before acting, the operator should verify the service's adaptive capabilities by examining the video streaming service's configuration and error correction mechanisms. Additionally, investigating potential causes of the high packet loss rate, such as network congestion or radio interference, would be beneficial."
+613495,FN,1,0,0.341,"{""predicted_event"": ""No degradation expected"", ""video_resolution"": ""1080p"", ""video_bitrate_kbps"": 4000, ""calibrated_confidence"": 0.341, ""current_MOS"": 4.83, ""previous_MOS"": 4.83, ""current_throughput_Mbps"": 5.89, ""previous_throughput_Mbps"": 8.46, ""distance_to_BS_meters"": 229.0, ""previous_distance_to_BS_meters"": 175.5, ""allocated_PRB"": 40, ""packet_loss_rate_pct"": 0.0, ""previous_packet_loss_rate_pct"": 0.0}","(a) Predicted Event: No degradation expected in QoE for the 5G video streaming service.
+
+(b) NEW ONSET: The current throughput (5.89 Mbps) has decreased significantly compared to the previous value (8.46 Mbps), which may be causing a slight reduction in confidence (0.341) for the prediction of no degradation.
+
+(c) The confidence level is relatively low, indicating some uncertainty. However, it is still above the threshold for strong confidence in a ""no degradation"" prediction (calibrated_confidence near 0.0).
+
+(d) To verify before acting, the operator should investigate the cause of the reduced throughput. Possible factors include network congestion, interference, or changes in user distribution. If the root cause is identified and addressed, the QoE may improve without any further action needed."
+268537,FN,1,0,0.417,"{""predicted_event"": ""No degradation expected"", ""video_resolution"": ""1080p"", ""video_bitrate_kbps"": 4000, ""calibrated_confidence"": 0.417, ""current_MOS"": 4.83, ""previous_MOS"": 4.83, ""current_throughput_Mbps"": 4.22, ""previous_throughput_Mbps"": 6.91, ""distance_to_BS_meters"": 224.4, ""previous_distance_to_BS_meters"": 178.3, ""allocated_PRB"": 20, ""packet_loss_rate_pct"": 0.0, ""previous_packet_loss_rate_pct"": 0.0}","Predicted Event: No degradation expected
+
+(a) The predicted event suggests that the Quality of Experience (QoE) for the 5G video streaming service will remain stable. This is likely due to the consistent high MOS (4.83), indicating a good user experience, and the low packet loss rate (0.0%).
+
+(b) The ongoing persistence of the high QoE can be attributed to the stable video resolution (1080p), bitrate (4000 kbps), and MOS, despite a decrease in throughput from 6.91 Mbps to 4.22 Mbps. This decrease in throughput might not significantly impact the QoE, as long as the video stream can be delivered without interruption.
+
+(c) The calibrated_confidence of 0.417 indicates a moderate level of uncertainty, suggesting that while the prediction is not definitive, it still provides a useful guide for the network operator.
+
+(d) To verify the prediction, the operator should monitor the network performance over time, focusing on the throughput, video resolution, and bitrate"
+241872,TN,0,0,0.005,"{""predicted_event"": ""No degradation expected"", ""video_resolution"": ""1080p"", ""video_bitrate_kbps"": 4000, ""calibrated_confidence"": 0.005, ""current_MOS"": 4.83, ""previous_MOS"": 4.83, ""current_throughput_Mbps"": 6.91, ""previous_throughput_Mbps"": 6.91, ""distance_to_BS_meters"": 179.3, ""previous_distance_to_BS_meters"": 179.3, ""allocated_PRB"": 20, ""packet_loss_rate_pct"": 0.0, ""previous_packet_loss_rate_pct"": 0.0}","(a) Predicted Event: No degradation expected in the Quality of Experience (QoE) for the 5G video streaming service.
+(b) ONGOING/PERSISTENT: The consistent MOS (4.83), video resolution (1080p), bitrate (4000 kbps), throughput (6.91 Mbps), distance to the base station (179.3 meters), allocated PRB (20), and zero packet loss rate indicate a stable network configuration that maintains high QoE.
+(c) Confidence Level: The calibrated_confidence of 0.005 indicates a high level of confidence in the prediction of no degradation.
+(d) Before acting, the operator should verify that the network conditions remain stable and unchanged, as the high confidence level suggests a reliable prediction. If any changes occur in the network, the operator should investigate potential causes such as increased traffic, hardware issues, or software updates."
+346464,TN,0,0,0.001,"{""predicted_event"": ""No degradation expected"", ""video_resolution"": ""1080p"", ""video_bitrate_kbps"": 4000, ""calibrated_confidence"": 0.001, ""current_MOS"": 4.83, ""previous_MOS"": 4.83, ""current_throughput_Mbps"": 16.39, ""previous_throughput_Mbps"": 16.39, ""distance_to_BS_meters"": 104.2, ""previous_distance_to_BS_meters"": 104.2, ""allocated_PRB"": 25, ""packet_loss_rate_pct"": 0.0, ""previous_packet_loss_rate_pct"": 0.0}","(a) Predicted Event: No degradation expected in QoE for the 5G video streaming service.
+
+(b) ONGOING/PERSISTENT: The persistence of the current state (MOS, video resolution, bitrate, throughput, distance to BS, PRB, and packet loss rate) suggests that the network conditions are stable and optimized for the user's experience.
+
+(c) Confidence Level: The calibrated_confidence of 0.001 indicates a high level of confidence in the prediction of no degradation.
+
+(d) What the operator should verify before acting: To confirm the prediction, the operator should monitor the network for any changes in the provided variables or other factors that could affect QoE. If the network conditions remain stable, no action is necessary. If changes occur, further investigation and potential adjustments may be needed."
+122609,TN,0,0,0.047,"{""predicted_event"": ""No degradation expected"", ""video_resolution"": ""1080p"", ""video_bitrate_kbps"": 4000, ""calibrated_confidence"": 0.047, ""current_MOS"": 4.83, ""previous_MOS"": 4.83, ""current_throughput_Mbps"": 7.3, ""previous_throughput_Mbps"": 7.3, ""distance_to_BS_meters"": 127.7, ""previous_distance_to_BS_meters"": 121.3, ""allocated_PRB"": 10, ""packet_loss_rate_pct"": 0.0, ""previous_packet_loss_rate_pct"": 0.0}","Predicted Event: No degradation expected
+
+(a) The predicted event suggests that the Quality of Experience (QoE) for the 5G video streaming service will remain stable, as indicated by the current and previous MOS scores (4.83) being equal. This indicates a consistent user experience.
+
+(b) Given the ongoing/persistent state, the persistence of the high MOS scores can be attributed to the stable video resolution (1080p), video bitrate (4000 kbps), throughput (7.3 Mbps), and distance to the base station (127.7 meters), which have not significantly changed from the previous state.
+
+(c) The calibrated_confidence of 0.047 indicates a high level of confidence in the prediction of no degradation.
+
+(d) To verify the prediction, the operator should monitor the network for any unexpected changes in the aforementioned parameters, as a sudden change could potentially lead to a degradation in QoE."
+102752,TN,0,0,0.034,"{""predicted_event"": ""No degradation expected"", ""video_resolution"": ""1080p"", ""video_bitrate_kbps"": 4000, ""calibrated_confidence"": 0.034, ""current_MOS"": 4.83, ""previous_MOS"": 4.83, ""current_throughput_Mbps"": 5.63, ""previous_throughput_Mbps"": 5.63, ""distance_to_BS_meters"": 148.5, ""previous_distance_to_BS_meters"": 148.5, ""allocated_PRB"": 10, ""packet_loss_rate_pct"": 0.0, ""previous_packet_loss_rate_pct"": 0.0}","(a) Predicted Event: No degradation expected in QoE for the 5G video streaming service.
+
+(b) ONGOING/PERSISTENT: The consistent MOS, video resolution, video bitrate, throughput, distance to the base station, allocated PRB, and packet loss rate indicate a stable network environment that maintains high-quality video streaming.
+
+(c) Confidence Level: The calibrated_confidence of 0.034 indicates a high level of confidence in the prediction of no degradation.
+
+(d) Verification: The operator should verify that the network conditions remain stable by monitoring the network parameters over time and ensuring there are no unexpected changes. If any changes occur, further investigation may be necessary to maintain the high-quality video streaming experience."
+3399,TN,0,0,0.047,"{""predicted_event"": ""No degradation expected"", ""video_resolution"": ""1080p"", ""video_bitrate_kbps"": 4000, ""calibrated_confidence"": 0.047, ""current_MOS"": 3.38, ""previous_MOS"": 3.38, ""current_throughput_Mbps"": 3.75, ""previous_throughput_Mbps"": 3.75, ""distance_to_BS_meters"": 137.2, ""previous_distance_to_BS_meters"": 137.2, ""allocated_PRB"": 5, ""packet_loss_rate_pct"": 6.2, ""previous_packet_loss_rate_pct"": 6.2}","Predicted Event: No degradation expected
+
+(a) The predicted event suggests that the Quality of Experience (QoE) for the 5G video streaming service is expected to remain stable, as indicated by the current and previous Mean Opinion Score (MOS) values of 3.38. This indicates a good user experience.
+
+(b) Given the ONGOING/PERSISTENT state, the persistence of the current QoE can be attributed to the consistent network conditions, such as the video resolution (1080p), video bitrate (4000 kbps), throughput (3.75 Mbps), distance to the base station (137.2 meters), and allocated PRB (5). The packet loss rate (6.2%) remains high but consistent, which may contribute to the QoE but is not the primary factor in this case.
+
+(c) The calibrated_confidence of 0.047 indicates a strong confidence in the prediction of no degradation. This level of confidence is high enough to support an operator decision.
+
+(d) To verify the prediction,"
