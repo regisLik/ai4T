@@ -181,17 +181,45 @@ function isotonic(p){                          // linear interpolation, clip out
 }
 const predict = win => { const l=gruLogit(win), pr=sig(l); return {p_raw:pr, p_iso:isotonic(pr)}; };
 
-/* self-test against PyTorch reference outputs */
-(function(){
+/* backend: PyTorch local server when available (serveur.py), embedded JS port otherwise */
+let backend='js';
+function setBadge(txt,cls){ const el=document.getElementById('selftest'); el.textContent=txt; el.className=cls; }
+function jsSelfTest(){
   let worst=0;
   for(const t of MODEL.tests){
     const r=predict(t.window_raw);
     worst=Math.max(worst, Math.abs(r.p_iso-t.p_iso), Math.abs(r.p_raw-t.p_raw));
   }
-  const el=document.getElementById('selftest');
-  if(worst<5e-3){ el.textContent=`poids GRU vérifiés (${MODEL.tests.length}/${MODEL.tests.length}, écart max ${worst.toExponential(1)})`; el.className='ok'; }
-  else { el.textContent='⚠ écart modèle: '+worst.toFixed(4); el.className='ko'; }
-})();
+  if(worst<5e-3) setBadge(`portage JS autonome — poids vérifiés (${MODEL.tests.length}/${MODEL.tests.length})`,'ok');
+  else setBadge('⚠ écart modèle: '+worst.toFixed(4),'ko');
+}
+async function initBackend(){
+  if(location.protocol.indexOf('http')===0){
+    try{
+      const r=await fetch('/predict',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({windows:[MODEL.tests[0].window_raw]})});
+      if(r.ok){
+        const d=await r.json();
+        if(Math.abs(d.results[0].p_iso-MODEL.tests[0].p_iso)<5e-3){
+          backend='server'; setBadge('prédictions : PyTorch local (serveur) ✓','ok'); return;
+        }
+      }
+    }catch(e){}
+  }
+  jsSelfTest();
+}
+async function predictBatch(wins){
+  if(backend==='server'){
+    try{
+      const r=await fetch('/predict',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({windows:wins})});
+      if(r.ok){ const d=await r.json(); return d.results; }
+    }catch(e){}
+    backend='js'; jsSelfTest();          // serveur tombé : bascule silencieuse sur le portage JS
+  }
+  return wins.map(w=>predict(w));
+}
+initBackend();
 
 /* ---------- simulation world ---------- */
 const W=1000, Hgt=700, BLOCK=100;              // metres
@@ -207,12 +235,9 @@ function addTaxi(x,y){
   taxis.push({id:++taxiSeq, x:gx, y:gy, tx:gx, ty:gy, speed:9+Math.random()*5, phase:Math.random()*6.28,
               win:[], p_raw:null, p_iso:null, hist:[], mosHist:[], cur:null, drag:false});
 }
-addAntenna(480,560,20); addAntenna(760,380,20); addAntenna(180,340,20); addAntenna(500,90,20);
-for(let i=0;i<6;i++) addTaxi();
-
 const nearestAnt = t => antennas.reduce((b,a)=>{ const d=Math.hypot(a.x-t.x,a.y-t.y); return d<b.d?{a,d}:b; },{a:null,d:1e9});
 
-function networkTick(tick){
+async function networkTick(tick){
   const att=new Map(antennas.map(a=>[a.id,0]));
   for(const t of taxis){ const {a,d}=nearestAnt(t); t.serv=a; t.dist=d; if(a) att.set(a.id, att.get(a.id)+1); }
   for(const a of antennas) a.load=att.get(a.id)||0;
@@ -229,11 +254,13 @@ function networkTick(tick){
     const mos=mosFromPLR(plr);
     t.cur={tput,plr,mos,prb:a.prb};
     t.win.push([tput,t.dist,a.prb,plr,mos]); if(t.win.length>20) t.win.shift();
-    if(t.win.length===20){ const r=predict(t.win); t.p_raw=r.p_raw; t.p_iso=r.p_iso; }
-    else { t.p_raw=t.p_iso=null; }
-    t.hist.push(t.p_iso); if(t.hist.length>60) t.hist.shift();
-    t.mosHist.push(mos);  if(t.mosHist.length>60) t.mosHist.shift();
+    t.mosHist.push(mos); if(t.mosHist.length>60) t.mosHist.shift();
   }
+  const ready=taxis.filter(t=>t.serv&&t.win.length===20);
+  const res=ready.length?await predictBatch(ready.map(t=>t.win.map(r=>r.slice()))):[];
+  for(const t of taxis){ if(ready.indexOf(t)<0){ t.p_raw=t.p_iso=null; } }
+  ready.forEach((t,i)=>{ if(res[i]){ t.p_raw=res[i].p_raw; t.p_iso=res[i].p_iso; } });
+  for(const t of taxis){ if(!t.serv) continue; t.hist.push(t.p_iso); if(t.hist.length>60) t.hist.shift(); }
 }
 
 /* wander: pick next intersection */
@@ -475,18 +502,29 @@ function refreshTiles(){
 }
 
 /* ---------- loops ---------- */
-let acc=0, lastT=performance.now();
+let acc=0, lastT=performance.now(), tickBusy=false;
 function frame(now){
   const dt=(now-lastT)/1000; lastT=now;
   if(!paused){
     moveTaxis(dt);
     acc+=dt*1000;
     const TICK=600/speed;
-    while(acc>=TICK){ acc-=TICK; tick++; networkTick(tick); refreshTiles(); refreshAntList(); renderSel(false); }
+    if(acc>=TICK && !tickBusy){
+      acc=Math.min(acc-TICK, TICK); tick++; tickBusy=true;
+      networkTick(tick)
+        .then(()=>{ refreshTiles(); refreshAntList(); renderSel(false); })
+        .finally(()=>{ tickBusy=false; });
+    }
   }
   draw();
   requestAnimationFrame(frame);
 }
-networkTick(0); refreshTiles(); refreshAntList();
+/* ---------- monde par défaut : géométrie relative des 4 BS réelles du dataset + 6 taxis ---------- */
+addAntenna(480,560,20);   // BS1 (site d'entraînement du modèle)
+addAntenna(760,380,20);   // BS2
+addAntenna(180,340,20);   // BS3
+addAntenna(500,90,20);    // BS4
+for(let i=0;i<6;i++) addTaxi();
+networkTick(0).then(()=>{ refreshTiles(); refreshAntList(); });
 requestAnimationFrame(frame);
 </script>
