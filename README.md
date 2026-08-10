@@ -6,11 +6,13 @@ Mini-project for the **AI for IoT (AI4T)** course, aivancity PGE5 2025–26, sup
 
 A chronological replay twin built on the public [5G-QoERA](https://github.com/telematics-lab/5G-QoERA) dataset forecasts whether the MOS of a 1080p video session will fall below 3, and the study audits the **calibration** of its probabilities: recalibration (Platt / isotonic), lead time, conformalised prediction intervals, geographic and temporal distribution shift, and a grounded LLM explanation layer evaluated on twenty manually judged cases.
 
+**📄 Paper (deliverable): [main.pdf](main.pdf)**
+
 ## Repository layout
 
 | Path | Content |
 |---|---|
-| `main.tex` / `main.pdf` | IEEE conference paper (the deliverable, 10 pages) |
+| `main.tex` / [`main.pdf`](main.pdf) | IEEE conference paper (the deliverable, 10 pages) |
 | `figures/` | Vector figures used by `main.tex` |
 | `ai4-iot-exp.ipynb` | **Consolidated pipeline** — clean, sectioned notebook that reproduces the full study (Tables I, III–VI and all figures) |
 | `ai4-iot-1 (1).ipynb` | **Exploratory campaign** — full outputs saved; produced Table II, significance tests, stratified/selective results, temporal shift and the LLM evaluation |
@@ -31,4 +33,6 @@ A model with good classification performance is **not** automatically well calib
 
 ## Maquette interactive
 
-`maquette/index.html` — bac a sable jouable (ville, taxis deplacables, antennes et PRB ajustables) dont la chaine de prediction est le vrai modele de l etude : scaler -> GRU W=20 -> sigmoide -> isotonic, portes en JavaScript et verifies au chargement contre des sorties PyTorch de reference (ecart max ~1e-5). La physique radio est une simulation simplifiee calibree sur les relations empiriques du dataset. Ouvrir le fichier directement dans un navigateur suffit (aucune dependance).
+![Maquette : carte urbaine avec taxis et antennes 5G, panneau de telemetrie temps reel (prediction GRU calibree)](maquette.png)
+
+`maquette/index.html` — bac a sable jouable (ville, taxis deplacables, antennes et PRB ajustables) dont la chaine de prediction est le vrai modele de l etude : scaler -> GRU W=20 -> sigmoide -> isotonic, portes en JavaScript et verifies au chargement contre des sorties PyTorch de reference (ecart max ~1e-5). La physique radio est une simulation simplifiee calibree sur les relations empiriques du dataset. Deux modes de lancement : `python maquette/serveur.py` fait tourner les predictions sur le vrai modele PyTorch (badge « PyTorch local »), ou ouvrir `maquette/index.html` directement dans un navigateur (portage JS autonome, aucune dependance). Le taxi selectionne se pilote aux fleches / ZQSD.

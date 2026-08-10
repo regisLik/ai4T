@@ -19,6 +19,7 @@
     |-- index.template.html
     |-- model.json
     |-- serveur.py
+|-- maquette.png
 |-- README.md
 |-- results_ai4_iot_1
     |-- .virtual_documents
