@@ -1,0 +1,492 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jumeau QoE 5G — maquette interactive</title>
+<style>
+  :root{
+    --bg:#0E141B; --surface:#131B24; --surface2:#18222C; --border:#24313E; --border2:#2E3E4E;
+    --ink:#E8EEF4; --ink2:#93A4B4; --muted:#5C6E7E;
+    --accent:#2E9CCB; --accent-soft:rgba(46,156,203,.16);
+    --good:#1F8A50; --warn:#B08D1F; --crit:#E0475A;
+    --good-t:#48C07E; --warn-t:#D8B23A; --crit-t:#F0788A;
+    --mono:ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;
+    --sans:system-ui,"Segoe UI",Roboto,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:14px;overflow:hidden}
+  button{font:inherit;color:inherit;background:var(--surface2);border:1px solid var(--border2);
+    border-radius:6px;padding:5px 10px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+  button:hover{border-color:var(--accent)}
+  button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  button.on{background:var(--accent-soft);border-color:var(--accent);color:var(--ink)}
+  button:disabled{opacity:.45;cursor:default}
+  .lbl{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+  .num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+  #app{display:flex;height:100%}
+  #stage{flex:1;display:flex;flex-direction:column;min-width:0}
+  header{display:flex;align-items:baseline;gap:14px;padding:12px 16px 8px;flex-wrap:wrap}
+  header h1{font-size:16px;font-weight:650;letter-spacing:.01em}
+  header .sub{color:var(--ink2);font-size:12px}
+  #selftest{font-size:11px;padding:2px 9px;border-radius:99px;border:1px solid var(--border2);color:var(--ink2)}
+  #selftest.ok{border-color:var(--good);color:var(--good-t)}
+  #selftest.ko{border-color:var(--crit);color:var(--crit-t)}
+
+  #toolbar{display:flex;gap:8px;align-items:center;padding:4px 16px 10px;flex-wrap:wrap}
+  #toolbar .sep{width:1px;height:22px;background:var(--border);margin:0 4px}
+  #canvasWrap{flex:1;position:relative;margin:0 16px 12px;border:1px solid var(--border);
+    border-radius:10px;overflow:hidden;background:var(--surface)}
+  canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:crosshair}
+  #hint{position:absolute;left:12px;bottom:10px;font-size:11px;color:var(--ink2);
+    background:rgba(14,20,27,.82);border:1px solid var(--border);border-radius:6px;padding:5px 9px;max-width:420px}
+  #placing{position:absolute;top:10px;left:12px;display:none;font-size:12px;color:var(--ink);
+    background:var(--accent-soft);border:1px solid var(--accent);border-radius:6px;padding:4px 10px}
+
+  #panel{width:352px;flex:none;border-left:1px solid var(--border);background:var(--surface);
+    overflow-y:auto;padding:14px 14px 20px;display:flex;flex-direction:column;gap:12px}
+  .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .tile{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:8px 6px;text-align:center}
+  .tile b{display:block;font-size:19px;font-weight:600;font-family:var(--mono);font-variant-numeric:tabular-nums}
+  .tile span{font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+
+  .card{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:12px}
+  .card h2{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;
+    color:var(--ink2);display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+  .rows{display:flex;flex-direction:column;gap:6px}
+  .row{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+  .row .k{color:var(--ink2);font-size:12.5px}
+  .row .v{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:13px}
+  .pill{display:inline-flex;align-items:center;gap:6px;font-size:11px;padding:2px 9px;
+    border-radius:99px;border:1px solid var(--border2);color:var(--ink2)}
+  .pill .dot{width:7px;height:7px;border-radius:50%;flex:none}
+
+  .gauge{height:14px;border-radius:7px;background:var(--bg);border:1px solid var(--border);
+    position:relative;overflow:hidden;margin-top:4px}
+  .gauge .fill{position:absolute;inset:1px auto 1px 1px;width:0%;border-radius:6px;transition:width .35s}
+  .gauge .thr{position:absolute;top:-2px;bottom:-2px;left:50%;width:2px;background:var(--ink2);opacity:.75}
+  .gaugeLegend{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-top:3px}
+
+  .spark{position:relative;margin-top:8px}
+  .spark svg{display:block;width:100%;height:56px}
+  .spark .tip{position:absolute;top:-6px;transform:translate(-50%,-100%);background:var(--bg);
+    border:1px solid var(--border2);border-radius:5px;padding:2px 7px;font-size:11px;
+    font-family:var(--mono);pointer-events:none;display:none;white-space:nowrap;z-index:2}
+  .sparkHead{display:flex;justify-content:space-between;align-items:baseline;margin-top:10px}
+  .sparkHead .cur{font-family:var(--mono);font-size:12px}
+
+  .prb{display:flex;align-items:center;gap:10px;margin:4px 0 2px}
+  .prb input[type=range]{flex:1;accent-color:var(--accent)}
+  .loadbar{height:9px;border-radius:5px;background:var(--bg);border:1px solid var(--border);overflow:hidden}
+  .loadbar i{display:block;height:100%;background:var(--accent);border-radius:4px;transition:width .3s}
+
+  .explain{font-size:12.5px;color:var(--ink2);line-height:1.5;border-left:2px solid var(--border2);
+    padding-left:10px;margin-top:6px}
+  .explain b{color:var(--ink);font-weight:600}
+  .antRow{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--border)}
+  .antRow:first-of-type{border-top:none}
+  .antRow .nm{font-family:var(--mono);font-size:12px;width:42px}
+  .antRow .loadbar{flex:1}
+  .antRow .ct{font-family:var(--mono);font-size:11px;color:var(--ink2);width:58px;text-align:right}
+  footer{font-size:11px;color:var(--muted);line-height:1.5;padding:0 2px}
+  .empty{color:var(--muted);font-size:12.5px;line-height:1.5}
+  @media (prefers-reduced-motion: reduce){ *{transition:none !important; animation:none !important} }
+</style>
+
+<div id="app">
+  <div id="stage">
+    <header>
+      <h1>Jumeau QoE 5G — bac à sable</h1>
+      <span class="sub">prédiction : GRU W=20 + calibration isotonique (poids réels de l'étude)</span>
+      <span id="selftest">vérification des poids…</span>
+    </header>
+    <div id="toolbar">
+      <button id="btnPause" title="Espace">⏸ Pause</button>
+      <button id="btnSpeed">Vitesse ×1</button>
+      <span class="sep"></span>
+      <button id="btnAddTaxi">+ Taxi</button>
+      <button id="btnAdd3">+3 Taxis</button>
+      <button id="btnAddAnt">+ Antenne</button>
+      <button id="btnDelete" disabled>Supprimer la sélection</button>
+    </div>
+    <div id="canvasWrap">
+      <canvas id="cv"></canvas>
+      <div id="placing">Cliquez sur la carte pour poser l'antenne — Échap pour annuler</div>
+      <div id="hint">Cliquez un <b>taxi</b> ou une <b>antenne</b> pour l'inspecter · glissez un taxi pour le déplacer ·
+        1 pas de simulation ≈ 7 s réseau · halo rouge = alarme (p<sub>iso</sub> ≥ 0,5)</div>
+    </div>
+  </div>
+
+  <aside id="panel">
+    <div class="tiles">
+      <div class="tile"><b id="tTaxis">0</b><span>taxis</span></div>
+      <div class="tile"><b id="tAlarms">0</b><span>alarmes</span></div>
+      <div class="tile"><b id="tMos">–</b><span>MOS moyen</span></div>
+      <div class="tile"><b id="tAnts">0</b><span>antennes</span></div>
+    </div>
+    <div id="selCard" class="card"><h2>Sélection</h2>
+      <p class="empty">Rien de sélectionné. Cliquez un taxi (rond) ou une antenne (▲) sur la carte&nbsp;;
+      le panneau affichera son état complet, mis à jour à chaque pas.</p>
+    </div>
+    <div class="card"><h2>Antennes — charge</h2><div id="antList"></div></div>
+    <footer>
+      La <b>chaîne de prédiction</b> (standardisation → GRU 64 → sigmoïde → régression isotonique) utilise les
+      poids entraînés de l'étude, vérifiés au chargement contre des sorties PyTorch de référence.
+      La <b>physique radio</b> est une simulation simplifiée ajustée aux relations empiriques de 5G-QoERA
+      (débit selon PRB/distance/charge, pertes sous ~4,6&nbsp;Mbps, escalier MOS↔PLR). Modèle entraîné sur la BS1
+      à 1080p/4000&nbsp;kbps — hors de ce régime, la calibration n'est pas garantie (voir le papier, §Geographic shift).
+    </footer>
+  </aside>
+</div>
+
+<script>
+"use strict";
+const MODEL = __MODEL_JSON__;
+
+/* ---------- real prediction chain: scaler -> GRU -> sigmoid -> isotonic ---------- */
+const sig = x => 1/(1+Math.exp(-x));
+function gruLogit(win){                       // win: array of 20 raw [Tput,dist,NPRB,PLR,MOS]
+  const {mean,scale} = MODEL.scaler, g = MODEL.gru, H = 64;
+  const Wih=g['rnn.weight_ih_l0'], Whh=g['rnn.weight_hh_l0'], bih=g['rnn.bias_ih_l0'], bhh=g['rnn.bias_hh_l0'];
+  let h = new Float64Array(H);
+  for(const raw of win){
+    const x=[0,0,0,0,0];
+    for(let k=0;k<5;k++) x[k]=(raw[k]-mean[k])/scale[k];
+    const gi=new Float64Array(192), gh=new Float64Array(192);
+    for(let j=0;j<192;j++){ let s=bih[j]; const r=Wih[j]; for(let k=0;k<5;k++) s+=r[k]*x[k]; gi[j]=s; }
+    for(let j=0;j<192;j++){ let s=bhh[j]; const r=Whh[j]; for(let k=0;k<H;k++) s+=r[k]*h[k]; gh[j]=s; }
+    const hn=new Float64Array(H);
+    for(let u=0;u<H;u++){
+      const r=sig(gi[u]+gh[u]), z=sig(gi[H+u]+gh[H+u]);
+      const n=Math.tanh(gi[2*H+u]+r*gh[2*H+u]);
+      hn[u]=(1-z)*n+z*h[u];
+    }
+    h=hn;
+  }
+  const W0=g['head.0.weight'], b0=g['head.0.bias'], W3=g['head.3.weight'][0], b3=g['head.3.bias'][0];
+  let out=b3;
+  for(let i=0;i<32;i++){
+    let s=b0[i]; const r=W0[i]; for(let k=0;k<H;k++) s+=r[k]*h[k];
+    if(s>0) out+=W3[i]*s;
+  }
+  return out;
+}
+function isotonic(p){                          // linear interpolation, clip out of bounds
+  const X=MODEL.isotonic.x, Y=MODEL.isotonic.y, n=X.length;
+  if(p<=X[0]) return Y[0];
+  if(p>=X[n-1]) return Y[n-1];
+  let lo=0, hi=n-1;
+  while(hi-lo>1){ const m=(lo+hi)>>1; if(X[m]<=p) lo=m; else hi=m; }
+  const t=(p-X[lo])/(X[hi]-X[lo]||1);
+  return Y[lo]+t*(Y[hi]-Y[lo]);
+}
+const predict = win => { const l=gruLogit(win), pr=sig(l); return {p_raw:pr, p_iso:isotonic(pr)}; };
+
+/* self-test against PyTorch reference outputs */
+(function(){
+  let worst=0;
+  for(const t of MODEL.tests){
+    const r=predict(t.window_raw);
+    worst=Math.max(worst, Math.abs(r.p_iso-t.p_iso), Math.abs(r.p_raw-t.p_raw));
+  }
+  const el=document.getElementById('selftest');
+  if(worst<5e-3){ el.textContent=`poids GRU vérifiés (${MODEL.tests.length}/${MODEL.tests.length}, écart max ${worst.toExponential(1)})`; el.className='ok'; }
+  else { el.textContent='⚠ écart modèle: '+worst.toFixed(4); el.className='ko'; }
+})();
+
+/* ---------- simulation world ---------- */
+const W=1000, Hgt=700, BLOCK=100;              // metres
+const NEED=4.6;                                 // Mbps needed by the 4000 kbps stream
+const MOS_STEPS=[[0.5,4.834],[2,4.616],[4,4.209],[6,3.75],[8,3.381],[13,2.337],[20,1.616],[25,1.105],[1e9,1.0]];
+const mosFromPLR = plr => MOS_STEPS.find(s=>plr<=s[0])[1];
+
+let antSeq=0, taxiSeq=0;
+const antennas=[], taxis=[];
+function addAntenna(x,y,prb){ antennas.push({id:++antSeq,name:'BS'+antSeq,x,y,prb:prb??20}); refreshAntList(); }
+function addTaxi(x,y){
+  const gx=x??(BLOCK*(1+Math.floor(Math.random()*(W/BLOCK-1)))), gy=y??(BLOCK*(1+Math.floor(Math.random()*(Hgt/BLOCK-1))));
+  taxis.push({id:++taxiSeq, x:gx, y:gy, tx:gx, ty:gy, speed:9+Math.random()*5, phase:Math.random()*6.28,
+              win:[], p_raw:null, p_iso:null, hist:[], mosHist:[], cur:null, drag:false});
+}
+addAntenna(480,560,20); addAntenna(760,380,20); addAntenna(180,340,20); addAntenna(500,90,20);
+for(let i=0;i<6;i++) addTaxi();
+
+const nearestAnt = t => antennas.reduce((b,a)=>{ const d=Math.hypot(a.x-t.x,a.y-t.y); return d<b.d?{a,d}:b; },{a:null,d:1e9});
+
+function networkTick(tick){
+  const att=new Map(antennas.map(a=>[a.id,0]));
+  for(const t of taxis){ const {a,d}=nearestAnt(t); t.serv=a; t.dist=d; if(a) att.set(a.id, att.get(a.id)+1); }
+  for(const a of antennas) a.load=att.get(a.id)||0;
+  for(const t of taxis){
+    if(!t.serv){ continue; }
+    const a=t.serv, n=Math.max(1,a.load);
+    const base=26*(a.prb/40)/(1+Math.pow(t.dist/180,2.2));
+    const fade=0.88+0.24*Math.sin(tick*0.35+t.phase);
+    const jit=Math.exp((Math.random()-0.5)*0.22);
+    const tput=Math.max(0.15, base/n*fade*jit);
+    let plr=0;
+    if(tput<NEED) plr=Math.min(97, Math.pow((NEED-tput)/NEED,1.1)*92*(0.9+Math.random()*0.2));
+    else if(Math.random()<0.06) plr=Math.random()*0.4;
+    const mos=mosFromPLR(plr);
+    t.cur={tput,plr,mos,prb:a.prb};
+    t.win.push([tput,t.dist,a.prb,plr,mos]); if(t.win.length>20) t.win.shift();
+    if(t.win.length===20){ const r=predict(t.win); t.p_raw=r.p_raw; t.p_iso=r.p_iso; }
+    else { t.p_raw=t.p_iso=null; }
+    t.hist.push(t.p_iso); if(t.hist.length>60) t.hist.shift();
+    t.mosHist.push(mos);  if(t.mosHist.length>60) t.mosHist.shift();
+  }
+}
+
+/* wander: pick next intersection */
+function moveTaxis(dtReal){
+  for(const t of taxis){
+    if(t.drag) continue;
+    const d=Math.hypot(t.tx-t.x,t.ty-t.y);
+    if(d<3){
+      const gx=Math.round(t.x/BLOCK)*BLOCK, gy=Math.round(t.y/BLOCK)*BLOCK;
+      const opts=[[gx+BLOCK,gy],[gx-BLOCK,gy],[gx,gy+BLOCK],[gx,gy-BLOCK]]
+        .filter(p=>p[0]>=BLOCK*0.5&&p[0]<=W-BLOCK*0.5&&p[1]>=BLOCK*0.5&&p[1]<=Hgt-BLOCK*0.5);
+      const p=opts[Math.floor(Math.random()*opts.length)]; t.tx=p[0]; t.ty=p[1];
+    } else {
+      const v=t.speed*3*speed*dtReal;                 // visual speed, scaled with sim speed
+      t.x+=(t.tx-t.x)/d*Math.min(v,d); t.y+=(t.ty-t.y)/d*Math.min(v,d);
+    }
+  }
+}
+
+/* ---------- state / interaction ---------- */
+let paused=false, speed=1, tick=0, placing=false, sel=null;   // sel: {type:'taxi'|'ant', obj}
+const $=id=>document.getElementById(id);
+const cv=$('cv'), ctx=cv.getContext('2d');
+let scale=1, offX=0, offY=0;
+
+function resize(){
+  const r=cv.parentElement.getBoundingClientRect(), dpr=window.devicePixelRatio||1;
+  cv.width=r.width*dpr; cv.height=r.height*dpr;
+  const s=Math.min(r.width/W, r.height/Hgt);
+  scale=s; offX=(r.width-W*s)/2; offY=(r.height-Hgt*s)/2;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+}
+window.addEventListener('resize',resize); resize();
+
+const toWorld=e=>{ const r=cv.getBoundingClientRect(); return {x:(e.clientX-r.left-offX)/scale, y:(e.clientY-r.top-offY)/scale}; };
+const statusOf=t=> t.p_iso===null?'muted': (t.p_iso>=0.5?'crit': (t.cur&&t.cur.mos<3?'crit': t.cur&&t.cur.mos<4.2?'warn':'good'));
+const COL={good:'#1F8A50',warn:'#B08D1F',crit:'#E0475A',muted:'#5C6E7E',accent:'#2E9CCB'};
+
+cv.addEventListener('pointerdown',e=>{
+  const p=toWorld(e);
+  if(placing){ addAntenna(p.x,p.y,20); placing=false; $('placing').style.display='none'; $('btnAddAnt').classList.remove('on'); select({type:'ant',obj:antennas[antennas.length-1]}); return; }
+  const t=taxis.find(t=>Math.hypot(t.x-p.x,t.y-p.y)<16);
+  if(t){ select({type:'taxi',obj:t}); t.drag=true; cv.setPointerCapture(e.pointerId); return; }
+  const a=antennas.find(a=>Math.hypot(a.x-p.x,a.y-p.y)<22);
+  if(a){ select({type:'ant',obj:a}); return; }
+  select(null);
+});
+cv.addEventListener('pointermove',e=>{
+  const t=taxis.find(t=>t.drag); if(!t) return;
+  const p=toWorld(e);
+  t.x=Math.min(W-10,Math.max(10,p.x)); t.y=Math.min(Hgt-10,Math.max(10,p.y));
+  t.tx=t.x; t.ty=t.y;
+});
+cv.addEventListener('pointerup',()=>{ taxis.forEach(t=>t.drag=false); });
+window.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&placing){ placing=false; $('placing').style.display='none'; $('btnAddAnt').classList.remove('on'); }
+  if(e.key===' '&&e.target===document.body){ e.preventDefault(); togglePause(); }
+});
+
+$('btnAddTaxi').onclick=()=>addTaxi();
+$('btnAdd3').onclick=()=>{addTaxi();addTaxi();addTaxi();};
+$('btnAddAnt').onclick=()=>{ placing=!placing; $('placing').style.display=placing?'block':'none'; $('btnAddAnt').classList.toggle('on',placing); };
+$('btnDelete').onclick=()=>{
+  if(!sel) return;
+  if(sel.type==='taxi') taxis.splice(taxis.indexOf(sel.obj),1);
+  else if(antennas.length>1){ antennas.splice(antennas.indexOf(sel.obj),1); taxis.forEach(t=>{t.win=[];t.p_raw=t.p_iso=null;}); refreshAntList(); }
+  select(null);
+};
+function togglePause(){ paused=!paused; $('btnPause').textContent=paused?'▶ Reprendre':'⏸ Pause'; $('btnPause').classList.toggle('on',paused); }
+$('btnPause').onclick=togglePause;
+$('btnSpeed').onclick=()=>{ speed=speed===4?1:speed*2; $('btnSpeed').textContent='Vitesse ×'+speed; };
+
+/* ---------- rendering ---------- */
+function draw(){
+  const r=cv.parentElement.getBoundingClientRect();
+  ctx.clearRect(0,0,r.width,r.height);
+  ctx.save(); ctx.translate(offX,offY); ctx.scale(scale,scale);
+  ctx.fillStyle='#0E141B'; ctx.fillRect(0,0,W,Hgt);
+  // blocks + streets
+  for(let gx=0;gx<W;gx+=BLOCK) for(let gy=0;gy<Hgt;gy+=BLOCK){
+    ctx.fillStyle='#16202B'; ctx.fillRect(gx+7,gy+7,BLOCK-14,BLOCK-14);
+  }
+  ctx.strokeStyle='#233140'; ctx.lineWidth=1;
+  for(let gx=BLOCK;gx<W;gx+=BLOCK){ ctx.beginPath(); ctx.moveTo(gx,0); ctx.lineTo(gx,Hgt); ctx.stroke(); }
+  for(let gy=BLOCK;gy<Hgt;gy+=BLOCK){ ctx.beginPath(); ctx.moveTo(0,gy); ctx.lineTo(W,gy); ctx.stroke(); }
+  // links taxi->antenna
+  ctx.strokeStyle='rgba(46,156,203,.18)'; ctx.lineWidth=1;
+  for(const t of taxis){ if(!t.serv) continue; ctx.beginPath(); ctx.moveTo(t.x,t.y); ctx.lineTo(t.serv.x,t.serv.y); ctx.stroke(); }
+  // antennas
+  for(const a of antennas){
+    const selA=sel&&sel.type==='ant'&&sel.obj===a;
+    ctx.beginPath(); ctx.arc(a.x,a.y,60+a.prb*3.4,0,6.29);
+    ctx.strokeStyle=selA?'rgba(46,156,203,.55)':'rgba(46,156,203,.22)'; ctx.lineWidth=selA?2:1; ctx.stroke();
+    ctx.fillStyle=selA?'#2E9CCB':'#3E8AB0';
+    ctx.beginPath(); ctx.moveTo(a.x,a.y-13); ctx.lineTo(a.x+10,a.y+9); ctx.lineTo(a.x-10,a.y+9); ctx.closePath(); ctx.fill();
+    ctx.fillStyle='#E8EEF4'; ctx.font='600 11px Consolas,monospace';
+    ctx.textAlign='center'; ctx.fillText(a.name+' · '+a.prb+' PRB', a.x, a.y+24);
+  }
+  // taxis
+  const pulse=matchMedia('(prefers-reduced-motion: reduce)').matches?1:(1+0.25*Math.sin(performance.now()/300));
+  for(const t of taxis){
+    const st=statusOf(t), selT=sel&&sel.type==='taxi'&&sel.obj===t;
+    if(t.p_iso!==null&&t.p_iso>=0.5){
+      ctx.beginPath(); ctx.arc(t.x,t.y,13*pulse,0,6.29);
+      ctx.strokeStyle='rgba(224,71,90,.85)'; ctx.lineWidth=2.5; ctx.stroke();
+    }
+    if(selT){ ctx.beginPath(); ctx.arc(t.x,t.y,10,0,6.29); ctx.strokeStyle='#2E9CCB'; ctx.lineWidth=2; ctx.stroke(); }
+    ctx.beginPath(); ctx.arc(t.x,t.y,6.5,0,6.29); ctx.fillStyle=COL[st]; ctx.fill();
+    ctx.strokeStyle='#0E141B'; ctx.lineWidth=1.5; ctx.stroke();
+    ctx.fillStyle='#93A4B4'; ctx.font='10px Consolas,monospace';
+    ctx.textAlign='center'; ctx.fillText('T'+t.id, t.x, t.y-11);
+  }
+  ctx.restore();
+}
+
+/* ---------- side panel ---------- */
+function fmt(x,d){ return x==null?'–':x.toFixed(d); }
+function select(s){ sel=s; $('btnDelete').disabled=!s; renderSel(true); }
+
+function sparkSVG(data,{min,max,thr,color,fmtV}){
+  const w=300,h=52,n=60;
+  const xs=i=>4+(w-8)*i/(n-1), ys=v=>h-5-(h-12)*Math.max(0,Math.min(1,(v-min)/(max-min)));
+  let path='',last=null,lastI=0;
+  data.forEach((v,i)=>{ const j=i+(n-data.length); if(v==null)return;
+    path+=(path?'L':'M')+xs(j).toFixed(1)+' '+ys(v).toFixed(1)+' '; last=v; lastI=j; });
+  const thrY=thr!=null?ys(thr):null;
+  return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" data-min="${min}" data-max="${max}">
+    <line x1="4" y1="${h-5}" x2="${w-4}" y2="${h-5}" stroke="#24313E" stroke-width="1"/>
+    ${thrY!=null?`<line x1="4" y1="${thrY}" x2="${w-4}" y2="${thrY}" stroke="#5C6E7E" stroke-width="1" stroke-dasharray="4 4"/>`:''}
+    ${path?`<path d="${path}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>`:''}
+    ${last!=null?`<circle cx="${xs(lastI)}" cy="${ys(last)}" r="3.4" fill="${color}" stroke="#131B24" stroke-width="1.5"/>`:''}
+    <line class="cross" x1="0" y1="4" x2="0" y2="${h-5}" stroke="#93A4B4" stroke-width="1" style="display:none"/>
+  </svg><div class="tip"></div>`;
+}
+function bindSpark(el,data,fmtV,unit){
+  const svg=el.querySelector('svg'), tip=el.querySelector('.tip'), cross=el.querySelector('.cross');
+  svg.addEventListener('pointermove',e=>{
+    const r=svg.getBoundingClientRect(), n=60;
+    const i=Math.round((e.clientX-r.left)/r.width*(n-1));
+    const di=i-(n-data.length);
+    if(di<0||di>=data.length||data[di]==null){ tip.style.display='none'; cross.style.display='none'; return; }
+    const vx=4+(300-8)*i/(n-1);
+    cross.setAttribute('x1',vx); cross.setAttribute('x2',vx); cross.style.display='block';
+    tip.style.display='block'; tip.style.left=(e.clientX-r.left)+'px';
+    tip.textContent=`t−${data.length-1-di} · ${fmtV(data[di])}${unit}`;
+  });
+  svg.addEventListener('pointerleave',()=>{ tip.style.display='none'; cross.style.display='none'; });
+}
+
+function explanation(t){
+  if(!t.cur||t.p_iso===null) return '';
+  const c=t.cur, parts=[];
+  if(c.plr>8) parts.push(`pertes élevées (<b>${c.plr.toFixed(1)}&nbsp;%</b>)`);
+  if(c.tput<NEED) parts.push(`débit <b>${c.tput.toFixed(2)}&nbsp;Mbps</b> sous le besoin du flux (≈${NEED}&nbsp;Mbps)`);
+  if(t.dist>250) parts.push(`distance BS <b>${Math.round(t.dist)}&nbsp;m</b> (cause dominante de l'étude)`);
+  if(t.serv&&t.serv.prb<=10&&t.serv.load>1) parts.push(`<b>${t.serv.prb}&nbsp;PRB</b> partagés entre ${t.serv.load} taxis`);
+  const conf=t.p_iso>=0.8?'confiance élevée':t.p_iso>=0.5?'confiance modérée':t.p_iso>=0.2?'risque faible':'situation saine';
+  if(t.p_iso>=0.5)
+    return `Dégradation prédite au prochain pas (<b>${(t.p_iso*100).toFixed(0)}&nbsp;%</b> calibré, ${conf}) — ${parts.length?parts.join(' · '):'conditions limites'}. À vérifier par l'opérateur : PRB de ${t.serv?t.serv.name:'la BS'}, charge de la cellule.`;
+  return `Pas de dégradation prédite (<b>${(t.p_iso*100).toFixed(1)}&nbsp;%</b> calibré, ${conf})${parts.length?' malgré : '+parts.join(' · '):''}.`;
+}
+
+let lastSelHTML='', sliderActive=false;
+function renderSel(force){
+  const card=$('selCard');
+  if(sliderActive&&!force) return;
+  if(!sel){ if(force){card.innerHTML='<h2>Sélection</h2><p class="empty">Rien de sélectionné. Cliquez un taxi (rond) ou une antenne (▲) sur la carte&nbsp;; le panneau affichera son état complet, mis à jour à chaque pas.</p>'; lastSelHTML='';} return; }
+  if(sel.type==='ant'){
+    const a=sel.obj, mosArr=taxis.filter(t=>t.serv===a&&t.cur).map(t=>t.cur.mos);
+    const mMos=mosArr.length?mosArr.reduce((x,y)=>x+y,0)/mosArr.length:null;
+    const cap=26*(a.prb/40), demand=a.load*NEED, util=Math.min(1,demand/Math.max(0.01,cap));
+    const html=`<h2>Antenne ${a.name}
+        <span class="pill"><span class="dot" style="background:${util>0.9?COL.crit:util>0.6?COL.warn:COL.good}"></span>${a.load} taxi${a.load>1?'s':''}</span></h2>
+      <div class="lbl">Blocs de ressources (PRB)</div>
+      <div class="prb"><input type="range" id="prbSlider" min="5" max="40" step="5" value="${a.prb}">
+        <span class="num" style="width:30px;text-align:right">${a.prb}</span></div>
+      <div class="rows" style="margin-top:8px">
+        <div class="row"><span class="k">Capacité cellule (proche, plein PRB)</span><span class="v">${cap.toFixed(1)} Mbps</span></div>
+        <div class="row"><span class="k">Demande vidéo attachée</span><span class="v">${demand.toFixed(1)} Mbps</span></div>
+        <div class="row"><span class="k">MOS moyen des attachés</span><span class="v">${mMos?mMos.toFixed(2):'–'}</span></div>
+      </div>
+      <div class="lbl" style="margin-top:8px">Utilisation</div>
+      <div class="loadbar"><i style="width:${(util*100).toFixed(0)}%;background:${util>0.9?COL.crit:util>0.6?COL.warn:COL.accent}"></i></div>
+      <p class="explain" style="margin-top:10px">Baissez les PRB ou ajoutez des taxis pour saturer la cellule —
+      la Fig.&nbsp;1 de l'étude (taux de dégradation 0,62 à 5&nbsp;PRB → ~0,12 au-delà de 30) se rejoue ici en direct.</p>`;
+    if(html!==lastSelHTML){ card.innerHTML=html; lastSelHTML=html;
+      const sl=$('prbSlider');
+      sl.addEventListener('pointerdown',()=>{sliderActive=true;});
+      sl.addEventListener('pointerup',()=>{sliderActive=false;});
+      sl.addEventListener('input',e=>{ a.prb=+e.target.value;
+        sl.nextElementSibling.textContent=a.prb; refreshAntList(); }); }
+    return;
+  }
+  const t=sel.obj, c=t.cur, st=statusOf(t);
+  const stLabel={good:'✓ qualité bonne',warn:'◑ qualité limite',crit:t.p_iso!==null&&t.p_iso>=0.5?'⚠ alarme dégradation':'⚠ MOS dégradé',muted:'… fenêtre en cours'}[st];
+  const pcol=t.p_iso===null?COL.muted:t.p_iso>=0.5?COL.crit:t.p_iso>=0.25?COL.warn:COL.good;
+  const html=`<h2>Taxi T${t.id}
+      <span class="pill"><span class="dot" style="background:${COL[st]}"></span>${stLabel}</span></h2>
+    <div class="rows">
+      <div class="row"><span class="k">Antenne servante</span><span class="v">${t.serv?t.serv.name:'–'} · ${t.serv?t.serv.prb:'–'} PRB</span></div>
+      <div class="row"><span class="k">Débit (Tput)</span><span class="v">${c?fmt(c.tput,2):'–'} Mbps</span></div>
+      <div class="row"><span class="k">Distance à la BS</span><span class="v">${fmt(t.dist,0)} m</span></div>
+      <div class="row"><span class="k">Pertes paquet (PLR)</span><span class="v">${c?fmt(c.plr,1):'–'} %</span></div>
+      <div class="row"><span class="k">MOS courant (1080p / 4000 kbps)</span><span class="v">${c?fmt(c.mos,2):'–'}</span></div>
+    </div>
+    <div class="sparkHead"><span class="lbl">P(MOS&lt;3 au prochain pas) — calibrée</span>
+      <span class="cur" style="color:${pcol}">${t.p_iso===null?`fenêtre ${t.win.length}/20`:(t.p_iso*100).toFixed(1)+' %'}</span></div>
+    <div class="gauge"><div class="fill" style="width:${t.p_iso===null?0:(t.p_iso*100).toFixed(1)}%;background:${pcol}"></div><div class="thr"></div></div>
+    <div class="gaugeLegend"><span>0</span><span>seuil 0,5</span><span>1</span></div>
+    <div class="row" style="margin-top:6px"><span class="k">Probabilité brute (avant isotonic)</span>
+      <span class="v">${t.p_raw===null?'–':(t.p_raw*100).toFixed(1)+' %'}</span></div>
+    <div class="spark" id="spP">${sparkSVG(t.hist,{min:0,max:1,thr:0.5,color:'#2E9CCB'})}</div>
+    <div class="sparkHead"><span class="lbl">MOS observé (seuil 3)</span><span class="cur">${c?c.mos.toFixed(2):'–'}</span></div>
+    <div class="spark" id="spM">${sparkSVG(t.mosHist,{min:1,max:5,thr:3,color:'#93A4B4'})}</div>
+    <p class="explain">${explanation(t)}</p>`;
+  if(html!==lastSelHTML){
+    card.innerHTML=html; lastSelHTML=html;
+    bindSpark($('spP'),t.hist,v=>(v*100).toFixed(1),' %');
+    bindSpark($('spM'),t.mosHist,v=>v.toFixed(2),'');
+  }
+}
+
+function refreshAntList(){
+  $('antList').innerHTML=antennas.map(a=>{
+    const cap=26*(a.prb/40), util=Math.min(1,(a.load||0)*NEED/Math.max(0.01,cap));
+    return `<div class="antRow"><span class="nm">${a.name}</span>
+      <div class="loadbar"><i style="width:${(util*100).toFixed(0)}%;background:${util>0.9?COL.crit:util>0.6?COL.warn:COL.accent}"></i></div>
+      <span class="ct">${a.prb} PRB · ${a.load||0}🚕</span></div>`;
+  }).join('');
+}
+
+function refreshTiles(){
+  $('tTaxis').textContent=taxis.length;
+  $('tAnts').textContent=antennas.length;
+  const al=taxis.filter(t=>t.p_iso!==null&&t.p_iso>=0.5).length;
+  const el=$('tAlarms'); el.textContent=al; el.style.color=al?COL.crit:'';
+  const ms=taxis.filter(t=>t.cur).map(t=>t.cur.mos);
+  $('tMos').textContent=ms.length?(ms.reduce((a,b)=>a+b,0)/ms.length).toFixed(2):'–';
+}
+
+/* ---------- loops ---------- */
+let acc=0, lastT=performance.now();
+function frame(now){
+  const dt=(now-lastT)/1000; lastT=now;
+  if(!paused){
+    moveTaxis(dt);
+    acc+=dt*1000;
+    const TICK=600/speed;
+    while(acc>=TICK){ acc-=TICK; tick++; networkTick(tick); refreshTiles(); refreshAntList(); renderSel(false); }
+  }
+  draw();
+  requestAnimationFrame(frame);
+}
+networkTick(0); refreshTiles(); refreshAntList();
+requestAnimationFrame(frame);
+</script>

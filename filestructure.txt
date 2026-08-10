@@ -14,6 +14,10 @@
 |-- main.log
 |-- main.pdf
 |-- main.tex
+|-- maquette
+    |-- index.html
+    |-- index.template.html
+    |-- model.json
 |-- README.md
 |-- results_ai4_iot_1
     |-- .virtual_documents

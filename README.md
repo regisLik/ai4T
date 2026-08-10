@@ -28,3 +28,7 @@ A chronological replay twin built on the public [5G-QoERA](https://github.com/te
 ## Key result
 
 A model with good classification performance is **not** automatically well calibrated: raw calibration error falls by an order of magnitude from a network-only logistic regression to a GRU at W=20, calibration degrades roughly ten times faster than accuracy under geographic shift, and isotonic recalibration removes the reliability error without touching resolution — at the cost, at a fixed threshold, of halving anticipation.
+
+## Maquette interactive
+
+`maquette/index.html` — bac a sable jouable (ville, taxis deplacables, antennes et PRB ajustables) dont la chaine de prediction est le vrai modele de l etude : scaler -> GRU W=20 -> sigmoide -> isotonic, portes en JavaScript et verifies au chargement contre des sorties PyTorch de reference (ecart max ~1e-5). La physique radio est une simulation simplifiee calibree sur les relations empiriques du dataset. Ouvrir le fichier directement dans un navigateur suffit (aucune dependance).
